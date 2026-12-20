@@ -71,7 +71,7 @@ pub fn build(b: *Build) void {
     test_step.dependOn(&b.addRunArtifact(bot_tests).step);
 
     const emsdk = b.dependency("emsdk", .{});
-    b.step("install-emsdk", "Install Emscripten 7.0.0 in zig-pkg").dependOn(emSdkInstallStep(b, emsdk));
+    b.step("install-emsdk", "Install Emscripten 7.0.5 in zig-pkg").dependOn(emSdkInstallStep(b, emsdk));
 
     if (web) {
         var query = target.query;
@@ -259,10 +259,10 @@ fn createEmsdkStep(b: *Build, emsdk: *Build.Dependency) *Build.Step.Run {
 
 fn emSdkInstallStep(b: *Build, emsdk: *Build.Dependency) *Build.Step {
     const install = createEmsdkStep(b, emsdk);
-    install.addArgs(&.{ "install", "7.0.0" });
+    install.addArgs(&.{ "install", "7.0.5" });
 
     const activate = createEmsdkStep(b, emsdk);
-    activate.addArgs(&.{ "activate", "7.0.0" });
+    activate.addArgs(&.{ "activate", "7.0.5" });
     activate.step.dependOn(&install.step);
     return &activate.step;
 }

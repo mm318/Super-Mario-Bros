@@ -4,7 +4,10 @@
     .version = "2.24.0",
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
-        .sdl = .{ .path = "../sdl" },
+        .sdl = .{
+            .url = "git+https://github.com/mm318/SDL-zig.git?ref=release-2.32.x#e5327f05de8e0fd22c9cdd3da3f9ee4e0635c893",
+            .hash = "SDL-2.32.10-fWP2UVKa1ABosF__b98p4kk9SxJ1JwO2xDx_zaCatFhX",
+        },
         .freetype = .{ .path = "../freetype" },
     },
     .paths = .{ "build.zig", "build.zig.zon", "SDL_ttf.c", "SDL_ttf.h", "LICENSE.txt", "CHANGES.txt", "VENDORED.md" },

@@ -8,6 +8,9 @@ take the match.
 
 ## Build and play
 
+SDL 2.32.10 is built from the shared [SDL-zig](https://github.com/mm318/SDL-zig/tree/release-2.32.x) package at the commit pinned
+in the root and SDL add-on manifests. Other dependencies remain vendored.
+
 Install [Zig 0.17.1](https://ziglang.org/download/), then run this command from
 the game directory:
 
@@ -102,7 +105,7 @@ level.
 
 ## Play in a browser
 
-Install the pinned Emscripten 7.0.0 SDK once, then build and launch:
+Install the pinned Emscripten 7.0.5 SDK once, then build and launch:
 
 ```sh
 zig build install-emsdk
