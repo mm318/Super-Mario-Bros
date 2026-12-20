@@ -222,7 +222,7 @@ fn emLinkStep(
         "-sFULL_ES3=1",
         "-sSUPPORT_LONGJMP=emscripten",
     });
-    link.addFileArg2(b.path("web_assets/shell_minimal.html"), .{ .prefix = "--shell-file=", .make_absolute = true });
+    link.addFileArg2(b.path("web_assets/shell.html"), .{ .prefix = "--shell-file=", .make_absolute = true });
 
     for (resource_files) |file| {
         link.addArg("--preload-file");
