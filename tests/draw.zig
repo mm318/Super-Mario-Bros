@@ -43,26 +43,20 @@ test "render active and flipped object states and validate embedded PCM" {
 }
 
 test "player OAM captures contain real steps and four round appearances differ" {
-    for (0..2) |player| {
-        const small_a = art.image(1 + player * 12 + 1);
-        const small_b = art.image(1 + player * 12 + 2);
-        try std.testing.expect(!std.mem.eql(u8, small_a.rgba, small_b.rgba));
-        const big_a = art.image(1 + player * 12 + 6 + 1);
-        const big_b = art.image(1 + player * 12 + 6 + 3);
-        try std.testing.expect(!std.mem.eql(u8, big_a.rgba, big_b.rgba));
+    for (art.layout.players) |sizes| {
+        const small = sizes[0];
+        try std.testing.expect(!art.Image.eql(art.image(small[1]), art.image(small[2])));
+        const big = sizes[1];
+        try std.testing.expect(!art.Image.eql(art.image(big[1]), art.image(big[3])));
     }
 
     for (1..4) |i| {
-        const previous = art.image(art.layout.arenas[i - 1]).rgba;
-        try std.testing.expect(!std.mem.eql(u8, previous, art.image(art.layout.arenas[i]).rgba));
+        const previous = art.image(art.layout.arenas[i - 1]);
+        try std.testing.expect(!art.Image.eql(previous, art.image(art.layout.arenas[i])));
     }
 
     for (art.layout.caption_round) |id| {
-        var count: usize = 0;
-        for (art.image(id).rgba, 0..) |value, i| if (i % 4 == 3 and value != 0) {
-            count += 1;
-        };
-        try std.testing.expect(count > 50);
+        try std.testing.expect(opaquePixels(art.image(id), art.image(id).h) > 50);
     }
 
     for (0..4) |i| {
@@ -77,40 +71,32 @@ test "ground enemies fly coins and shells have distinct recovered frames" {
     for ([_]usize{ 0, 2, 3, 7, 10, 19 }) |kind| {
         const ids = art.layout.actor_frames[kind];
         var differs = false;
-        for (ids[1..]) |id| if (!std.mem.eql(u8, art.image(ids[0]).rgba, art.image(id).rgba)) {
+        for (ids[1..]) |id| if (!art.Image.eql(art.image(ids[0]), art.image(id))) {
             differs = true;
         };
         try std.testing.expect(differs);
     }
 
     const shells = art.layout.shell_frames;
-    try std.testing.expect(!std.mem.eql(u8, art.image(shells[0]).rgba, art.image(shells[1]).rgba));
+    try std.testing.expect(!art.Image.eql(art.image(shells[0]), art.image(shells[1])));
 
     const fly = art.layout.actor_frames[3];
-    try std.testing.expectEqualSlices(u8, art.image(fly[0]).rgba, art.image(fly[1]).rgba);
-    try std.testing.expectEqualSlices(u8, art.image(fly[2]).rgba, art.image(fly[3]).rgba);
+    try std.testing.expect(art.Image.eql(art.image(fly[0]), art.image(fly[1])));
+    try std.testing.expect(art.Image.eql(art.image(fly[2]), art.image(fly[3])));
 
-    const names = art.layout.hud_name_cycle[0];
-    try std.testing.expect(!std.mem.eql(u8, art.image(names[0]).rgba, art.image(names[1]).rgba));
+    const names = art.layout.hud_wave[0];
+    try std.testing.expect(!art.Image.eql(art.image(names[0]), art.image(names[1])));
 
     const koopa = art.image(art.layout.actor_frames[10][0]);
-    var head_pixels: usize = 0;
-    for (koopa.rgba[0 .. 24 * 32 * 4], 0..) |value, i| if (i % 4 == 3 and value != 0) {
-        head_pixels += 1;
-    };
-    try std.testing.expect(head_pixels > 20);
+    try std.testing.expect(opaquePixels(koopa, 24) > 20);
 
     for (art.layout.dust) |id| {
-        var count: usize = 0;
-        for (art.image(id).rgba, 0..) |value, i| if (i % 4 == 3 and value != 0) {
-            count += 1;
-        };
-        try std.testing.expect(count > 0);
+        try std.testing.expect(opaquePixels(art.image(id), art.image(id).h) > 0);
     }
 
     const block = art.image(art.layout.bump_block);
-    for (block.rgba, 0..) |value, i| if (i % 4 == 3) {
-        try std.testing.expectEqual(@as(u8, 255), value);
+    for (0..block.h) |y| for (0..block.w) |x| {
+        try std.testing.expectEqual(@as(u8, 255), block.pixel(x, y)[3]);
     };
 }
 
@@ -127,7 +113,7 @@ test "players render in front of pipes while pipe occupants remain occluded" {
 
     expected.blit(art.layout.arenas[0], 0, 0, false, false);
     expected.blit(art.layout.pow[0], 120, 152, false, false);
-    expected.blit(7, 8, 16, false, false);
+    expected.blit(art.layout.players[0][1][0], 8, 16, false, false);
     try std.testing.expectEqualSlices(u32, &expected.pixels, &actual.pixels);
 }
 
@@ -317,12 +303,11 @@ test "results use the recovered numeral tiles and winner name cycles" {
     };
     try std.testing.expect(flashing);
 
-    const digit = art.image(art.layout.digits[5]);
-    for (0..16) |y| for (0..16) |x| {
-        const p = digit.rgba[(y * 16 + x) * 4 ..][0..4];
-        const color = 0xff000000 | @as(u32, p[0]) << 16 | @as(u32, p[1]) << 8 | p[2];
-        try std.testing.expectEqual(color, f.pixels[(127 + y) * 256 + 104 + x]);
-    };
+    for (@import("fixtures/asset_reference.zig").digits, 0..) |reference, digit| {
+        g.wins[0] = @intCast(digit);
+        f.render(&g);
+        try std.testing.expectEqual(reference, rgb5Fingerprint(&f, 104, 127, 16, 16));
+    }
 }
 
 test "every flashing name pixel lies at its measured original screen position" {
@@ -362,7 +347,7 @@ test "upright shells place the white lip below the green dome" {
         var gy: usize = 0;
         var gn: usize = 0;
         for (0..img.h) |y| for (0..img.w) |x| {
-            const p = img.rgba[(y * img.w + x) * 4 ..][0..4];
+            const p = img.pixel(x, y);
             if (p[3] == 0) continue;
             if (p[0] > 180 and p[1] > 180 and p[2] > 180) {
                 wy += y;
@@ -383,32 +368,32 @@ test "upright shells place the white lip below the green dome" {
 
 test "original contact effects captions and scoreboard waves have real changing pixels" {
     for (art.layout.star) |id| {
-        var alpha: usize = 0;
-        for (art.image(id).rgba, 0..) |byte, n| if (n % 4 == 3 and byte > 0) {
-            alpha += 1;
-        };
-        try std.testing.expect(alpha > 10);
+        try std.testing.expect(opaquePixels(art.image(id), art.image(id).h) > 10);
     }
 
     for (0..2) |player| {
         const waves = art.layout.hud_wave[player];
-        const first_wave = art.image(waves[0]).rgba;
         for (waves[1..]) |id| {
-            try std.testing.expect(!std.mem.eql(u8, first_wave, art.image(id).rgba));
+            try std.testing.expect(!art.Image.eql(art.image(waves[0]), art.image(id)));
         }
 
         const text = art.image(art.layout.victory_caption[player][3]);
-        var alpha: usize = 0;
-        for (text.rgba, 0..) |byte, n| if (n % 4 == 3 and byte > 0) {
-            alpha += 1;
-        };
-        try std.testing.expect(alpha > 300);
+        try std.testing.expect(opaquePixels(text, text.h) > 300);
 
-        const first_turn = art.image(art.layout.turn[player][0]).rgba;
+        const first_turn = art.image(art.layout.turn[player][0]);
         var changes = false;
-        for (art.layout.turn[player]) |id| if (!std.mem.eql(u8, first_turn, art.image(id).rgba)) {
+        for (art.layout.turn[player]) |id| if (!art.Image.eql(first_turn, art.image(id))) {
             changes = true;
         };
         try std.testing.expect(changes);
     }
+}
+
+/// Counts opaque pixels in the first `rows` rows of an image.
+fn opaquePixels(im: art.Image, rows: usize) usize {
+    var count: usize = 0;
+    for (0..@min(rows, im.h)) |y| for (0..im.w) |x| {
+        if (im.pixel(x, y)[3] != 0) count += 1;
+    };
+    return count;
 }

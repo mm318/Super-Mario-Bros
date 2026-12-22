@@ -225,6 +225,7 @@ fn addAssets(b: *std.Build, app_mod: *std.Build.Module) void {
         .{ "game_music", "assets/music.bin" },
         .{ "game_sounds", "assets/sounds.bin" },
         .{ "game_assets", "assets/game.bin" },
+        .{ "game_fonts", "assets/fonts.bin" },
     };
     for (assets) |asset| {
         app_mod.addAnonymousImport(asset[0], .{ .root_source_file = b.path(asset[1]) });
