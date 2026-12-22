@@ -3,9 +3,13 @@ const std = @import("std");
 
 const sim = @import("game.zig");
 const art = @import("assets.zig");
+const fonts = art.fonts;
 
 pub const width = 256;
 pub const height = 224;
+
+/// Colors for a glyph's nonzero pixel roles: foreground, accent, outline.
+pub const Ink = struct { fg: u32, accent: u32 = 0xffe8b048, outline: u32 = 0xff182028 };
 
 pub const Frame = struct {
     pixels: [width * height]u32 = undefined,
@@ -33,32 +37,55 @@ pub const Frame = struct {
 
             const sx = if (flipx) img.w - 1 - xx else xx;
             const sy = if (flipy) (if (yy < 32) 31 - yy else yy) else yy;
-            const p = img.rgba[(sy * img.w + sx) * 4 ..][0..4];
+            const p = img.pixel(sx, sy);
             if (p[3] == 0) continue;
             f.pixels[@intCast(dy * width + dx)] = rgb(p);
         };
     }
 
-    pub fn text(f: *Frame, x: i32, y: i32, s: []const u8, col: u32, scale: i32) void {
-        var cx = x;
-        for (s) |ch| {
-            if (ch == '\n') {
-                cx = x;
-                continue;
-            }
-            const bits = glyph(ch);
-            for (0..7) |yy| for (0..5) |xx| {
-                if (bits[yy] & (@as(u8, 16) >> @as(u3, @intCast(xx))) == 0) continue;
+    /// Draws `s` in an original 8x8 face. Text is comptime so a character the
+    /// face lacks is a compile error rather than a silent gap.
+    pub fn text(
+        f: *Frame,
+        comptime face: fonts.Face,
+        x: i32,
+        y: i32,
+        comptime s: []const u8,
+        ink: Ink,
+        scale: i32,
+    ) void {
+        const glyphs = comptime lookup(face, s);
+        const colors = [_]u32{ 0, ink.fg, ink.accent, ink.outline };
+        for (glyphs, 0..) |g, n| {
+            const cx = x + @as(i32, @intCast(n)) * fonts.advance * scale;
+            for (0..fonts.height) |yy| for (0..fonts.width) |xx| {
+                const role = g.pixel(xx, yy);
+                if (role == 0) continue;
                 const px = cx + @as(i32, @intCast(xx)) * scale;
                 const py = y + @as(i32, @intCast(yy)) * scale;
-                f.rect(px, py, scale, scale, col);
+                f.rect(px, py, scale, scale, colors[role]);
             };
-            cx += 6 * scale;
         }
     }
 
-    fn center(f: *Frame, y: i32, s: []const u8, col: u32, scale: i32) void {
-        f.text(@divTrunc(256 - @as(i32, @intCast(s.len)) * 6 * scale, 2), y, s, col, scale);
+    fn center(
+        f: *Frame,
+        comptime face: fonts.Face,
+        y: i32,
+        comptime s: []const u8,
+        ink: Ink,
+        scale: i32,
+    ) void {
+        const w = @as(i32, @intCast(s.len)) * fonts.advance * scale;
+        f.text(face, @divTrunc(width - w, 2), y, s, ink, scale);
+    }
+
+    /// Right-pointing menu cursor, 4x7 pixels.
+    fn cursor(f: *Frame, x: i32, y: i32, col: u32) void {
+        for (0..4) |i| {
+            const n: i32 = @intCast(i);
+            f.rect(x + n, y + n, 1, 7 - 2 * n, col);
+        }
     }
 
     fn shade(f: *Frame) void {
@@ -76,7 +103,7 @@ pub const Frame = struct {
         while (yy < @min(height, y + h)) : (yy += 1) {
             var xx = @max(0, x);
             while (xx < @min(width, x + w)) : (xx += 1) {
-                const p = im.rgba[@as(usize, @intCast(yy * 256 + xx)) * 4 ..][0..4];
+                const p = im.pixel(@intCast(xx), @intCast(yy));
                 f.rect(xx, yy, 1, 1, rgb(p));
             }
         }
@@ -246,7 +273,7 @@ pub const Frame = struct {
             else if (p.skidding)
                 art.layout.skid[i][size]
             else
-                1 + i * 12 + size * 6 + pose;
+                art.layout.players[i][size][pose];
 
             const kicking = p.kick_timer > 0 and !p.dead and !p.stun_pose;
             const x = @divFloor(p.x, 16) - @as(i32, if (kicking) 8 else 0);
@@ -260,16 +287,17 @@ pub const Frame = struct {
             .title => {
                 f.shade();
                 f.panel(19, 36, 218, 154);
-                f.center(49, "SUPER MARIO BROS. 3", 0xfff8d878, 1);
-                f.center(65, "BATTLE GAME", 0xffffffff, 2);
-                const items = [_][]const u8{ "2 PLAYERS", "1 PLAYER + CPU", "HOW TO PLAY" };
-                for (items, 0..) |s, i| {
-                    const y: i32 = 103 + @as(i32, @intCast(i)) * 19;
-                    f.text(48, y, s, if (g.menu == i) 0xffffdb43 else 0xffb8c8b8, 1);
-                    if (g.menu == i) f.text(34, y, ">", 0xffffdb43, 1);
+                f.center(.dialogue, 48, "SUPER MARIO BROS. 3", .{ .fg = 0xfff8d878 }, 1);
+                f.center(.display, 62, "BATTLE GAME", .{ .fg = 0xffffffff }, 2);
+                const items = .{ "2 PLAYERS", "1 PLAYER VS CPU", "HOW TO PLAY" };
+                inline for (items, 0..) |s, i| {
+                    const y: i32 = 102 + @as(i32, @intCast(i)) * 19;
+                    const col: u32 = if (g.menu == i) 0xffffdb43 else 0xffb8c8b8;
+                    f.text(.dialogue, 48, y, s, .{ .fg = col }, 1);
+                    if (g.menu == i) f.cursor(36, y, col);
                 }
-                f.center(169, "ENTER / START", 0xffb0e878, 1);
-                f.center(204, "5 GAMES TO WIN", 0xffd0e0d0, 1);
+                f.center(.dialogue, 168, "PRESS ENTER OR START", .{ .fg = 0xffb0e878 }, 1);
+                f.center(.dialogue, 203, "5 GAMES TO WIN", .{ .fg = 0xffd0e0d0 }, 1);
             },
             .ready => {
                 const id = if (g.round == 1 and g.timer > 136)
@@ -281,10 +309,10 @@ pub const Frame = struct {
             .paused => {
                 f.shade();
                 f.panel(31, 66, 194, 91);
-                f.center(78, "PAUSED", 0xffffdb43, 2);
-                f.center(106, "ENTER / P TO RESUME", 0xffffffff, 1);
-                f.center(123, "R RESTART MATCH", 0xffb8d0b8, 1);
-                f.center(140, "ESC TITLE", 0xffb8d0b8, 1);
+                f.center(.display, 76, "PAUSED", .{ .fg = 0xffffdb43 }, 2);
+                f.center(.dialogue, 105, "ENTER OR P TO RESUME", .{ .fg = 0xffffffff }, 1);
+                f.center(.dialogue, 122, "R TO RESTART MATCH", .{ .fg = 0xffb8d0b8 }, 1);
+                f.center(.dialogue, 139, "ESC FOR TITLE", .{ .fg = 0xffb8d0b8 }, 1);
             },
             .round_end, .match_end => {
                 const caption = art.layout.victory_caption[g.winner][@min(g.victory_tick / 4, 3)];
@@ -293,25 +321,27 @@ pub const Frame = struct {
             .help => {
                 f.shade();
                 f.panel(7, 28, 242, 176);
-                f.center(38, "HOW TO PLAY", 0xffffdb43, 2);
-                const lines = [_][]const u8{
-                    "BUMP FLOORS TO FLIP ENEMIES.",
-                    "TOUCH FLIPPED ENEMIES TO KICK.",
-                    "COLLECT COINS FROM THE PIPES.",
-                    "5 COINS WIN A ROUND.",
-                    "5 ROUNDS WIN THE MATCH.",
-                    "POW FLIPS ENEMIES: 3 USES.",
-                    "MUSHROOM GROWS. ? SWAPS YOU.",
-                    "DOWN: P1 G / P2 DOWN",
-                    "P1: F H / S JUMP / A RUN",
-                    "P2: LEFT RIGHT / , JUMP / M RUN",
-                    "GAMEPADS: D-PAD / A / X",
+                f.center(.display, 34, "HOW TO PLAY", .{ .fg = 0xffffdb43 }, 2);
+                const lines = .{
+                    "Bump floors to flip enemies.",
+                    "Touch flipped ones to kick.",
+                    "Collect coins from pipes.",
+                    "5 coins win a round.",
+                    "5 rounds win the match.",
+                    "POW flips enemies 3 times.",
+                    "Mushroom grows. ? swaps you.",
                     "",
-                    "ENTER BACK",
+                    "P1  F H move, G down,",
+                    "    S jump, A run.",
+                    "P2  Arrows move and down,",
+                    "    comma jump, M run.",
+                    "Pads  D pad, A jump, X run.",
                 };
-                for (lines, 0..) |s, i| {
-                    f.text(16, 64 + @as(i32, @intCast(i)) * 10, s, 0xffd8e8d8, 1);
+                inline for (lines, 0..) |s, i| {
+                    const y = 56 + @as(i32, @intCast(i)) * fonts.line_height;
+                    f.text(.dialogue, 16, y, s, .{ .fg = 0xffd8e8d8 }, 1);
                 }
+                f.center(.dialogue, 190, "Press ENTER to go back.", .{ .fg = 0xffffdb43 }, 1);
             },
             else => {},
         }
@@ -322,53 +352,10 @@ fn rgb(p: *const [4]u8) u32 {
     return 0xff000000 | (@as(u32, p[0]) << 16) | (@as(u32, p[1]) << 8) | p[2];
 }
 
-fn glyph(raw: u8) [7]u8 {
-    const ch = std.ascii.toUpper(raw);
-    return switch (ch) {
-        'A' => .{ 14, 17, 17, 31, 17, 17, 17 },
-        'B' => .{ 30, 17, 17, 30, 17, 17, 30 },
-        'C' => .{ 14, 17, 16, 16, 16, 17, 14 },
-        'D' => .{ 30, 17, 17, 17, 17, 17, 30 },
-        'E' => .{ 31, 16, 16, 30, 16, 16, 31 },
-        'F' => .{ 31, 16, 16, 30, 16, 16, 16 },
-        'G' => .{ 14, 17, 16, 23, 17, 17, 15 },
-        'H' => .{ 17, 17, 17, 31, 17, 17, 17 },
-        'I' => .{ 14, 4, 4, 4, 4, 4, 14 },
-        'J' => .{ 7, 2, 2, 2, 18, 18, 12 },
-        'K' => .{ 17, 18, 20, 24, 20, 18, 17 },
-        'L' => .{ 16, 16, 16, 16, 16, 16, 31 },
-        'M' => .{ 17, 27, 21, 21, 17, 17, 17 },
-        'N' => .{ 17, 25, 21, 19, 17, 17, 17 },
-        'O' => .{ 14, 17, 17, 17, 17, 17, 14 },
-        'P' => .{ 30, 17, 17, 30, 16, 16, 16 },
-        'Q' => .{ 14, 17, 17, 17, 21, 18, 13 },
-        'R' => .{ 30, 17, 17, 30, 20, 18, 17 },
-        'S' => .{ 15, 16, 16, 14, 1, 1, 30 },
-        'T' => .{ 31, 4, 4, 4, 4, 4, 4 },
-        'U' => .{ 17, 17, 17, 17, 17, 17, 14 },
-        'V' => .{ 17, 17, 17, 17, 17, 10, 4 },
-        'W' => .{ 17, 17, 17, 21, 21, 21, 10 },
-        'X' => .{ 17, 17, 10, 4, 10, 17, 17 },
-        'Y' => .{ 17, 17, 10, 4, 4, 4, 4 },
-        'Z' => .{ 31, 1, 2, 4, 8, 16, 31 },
-        '0' => .{ 14, 17, 19, 21, 25, 17, 14 },
-        '1' => .{ 4, 12, 4, 4, 4, 4, 14 },
-        '2' => .{ 14, 17, 1, 2, 4, 8, 31 },
-        '3' => .{ 30, 1, 1, 14, 1, 1, 30 },
-        '4' => .{ 2, 6, 10, 18, 31, 2, 2 },
-        '5' => .{ 31, 16, 16, 30, 1, 1, 30 },
-        '6' => .{ 14, 16, 16, 30, 17, 17, 14 },
-        '7' => .{ 31, 1, 2, 4, 8, 8, 8 },
-        '8' => .{ 14, 17, 17, 14, 17, 17, 14 },
-        '9' => .{ 14, 17, 17, 15, 1, 1, 14 },
-        '!' => .{ 4, 4, 4, 4, 4, 0, 4 },
-        '?' => .{ 14, 17, 1, 2, 4, 0, 4 },
-        '.' => .{ 0, 0, 0, 0, 0, 0, 4 },
-        ':' => .{ 0, 4, 0, 0, 4, 0, 0 },
-        '-' => .{ 0, 0, 0, 31, 0, 0, 0 },
-        '+' => .{ 0, 4, 4, 31, 4, 4, 0 },
-        '/' => .{ 1, 1, 2, 4, 8, 16, 16 },
-        '>' => .{ 16, 8, 4, 2, 4, 8, 16 },
-        else => @splat(0),
-    };
+fn lookup(comptime face: fonts.Face, comptime s: []const u8) [s.len]fonts.Glyph {
+    @setEvalBranchQuota(10_000);
+    var glyphs: [s.len]fonts.Glyph = undefined;
+    for (s, &glyphs) |ch, *g| g.* = fonts.glyph(face, ch) orelse
+        @compileError(std.fmt.comptimePrint("{s} font has no '{c}'", .{ @tagName(face), ch }));
+    return glyphs;
 }
