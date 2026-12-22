@@ -19,6 +19,7 @@ pub fn build(b: *std.Build) void {
     b.step("install-emsdk", "Install Emscripten " ++ emsdk_version).dependOn(&activate_sdk.step);
 
     if (target.result.os.tag == .emscripten) return buildWeb(b, emsdk, target, optimize);
+
     const app_mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
@@ -68,7 +69,9 @@ pub fn build(b: *std.Build) void {
     });
     test_mod.addImport("battle", battle_mod);
     test_mod.addImport("c", c_mod);
-    test_mod.addAnonymousImport("game_sounds", .{ .root_source_file = b.path("assets/sounds.bin") });
+    test_mod.addAnonymousImport("game_sounds", .{
+        .root_source_file = b.path("assets/sounds.bin"),
+    });
     test_mod.linkLibrary(sdl_lib);
 
     const tests = b.addTest(.{ .root_module = test_mod });
@@ -86,7 +89,12 @@ pub fn build(b: *std.Build) void {
     run.dependOn(&run_app.step);
 }
 
-fn buildWeb(b: *std.Build, emsdk: *std.Build.Dependency, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) void {
+fn buildWeb(
+    b: *std.Build,
+    emsdk: *std.Build.Dependency,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+) void {
     const system_include_path = b.option(
         std.Build.LazyPath,
         "system_include_path",
@@ -201,18 +209,26 @@ fn buildWeb(b: *std.Build, emsdk: *std.Build.Dependency, target: std.Build.Resol
     b.installFile("web_assets/coi-serviceworker.js", "web/coi-serviceworker.js");
 
     const run_app = b.addRunFile(emTool(b, emsdk, "emrun"));
-    run_app.addFileArg(.{ .relative = .{ .base = .install_prefix, .sub_path = "web/index.html" } });
+    run_app.addFileArg(.{ .relative = .{
+        .base = .install_prefix,
+        .sub_path = "web/index.html",
+    } });
     run_app.addPassthruArgs();
     run_app.step.dependOn(b.getInstallStep());
     b.step("run", "Run the app in a browser").dependOn(&run_app.step);
 }
 
 fn addAssets(b: *std.Build, app_mod: *std.Build.Module) void {
-    app_mod.addAnonymousImport("game_layout", .{ .root_source_file = b.path("assets/layout.zig") });
-    app_mod.addAnonymousImport("game_results", .{ .root_source_file = b.path("assets/results.bin") });
-    app_mod.addAnonymousImport("game_music", .{ .root_source_file = b.path("assets/music.bin") });
-    app_mod.addAnonymousImport("game_sounds", .{ .root_source_file = b.path("assets/sounds.bin") });
-    app_mod.addAnonymousImport("game_assets", .{ .root_source_file = b.path("assets/game.bin") });
+    const assets = [_][2][]const u8{
+        .{ "game_layout", "assets/layout.zig" },
+        .{ "game_results", "assets/results.bin" },
+        .{ "game_music", "assets/music.bin" },
+        .{ "game_sounds", "assets/sounds.bin" },
+        .{ "game_assets", "assets/game.bin" },
+    };
+    for (assets) |asset| {
+        app_mod.addAnonymousImport(asset[0], .{ .root_source_file = b.path(asset[1]) });
+    }
 }
 
 fn emTool(b: *std.Build, emsdk: *std.Build.Dependency, name: []const u8) std.Build.LazyPath {

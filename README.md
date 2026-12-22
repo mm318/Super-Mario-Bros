@@ -84,7 +84,7 @@ your opponent to win a round; five round wins win the match.
 
 To format the source code:
 ```bash
-zig fmt build.zig build.zig.zon src tests/*.zig
+zig fmt .
 ```
 
 To run the battle-rule and rendering regression tests:

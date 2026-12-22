@@ -17,10 +17,12 @@ test "POW flips grounded enemies and expires after three hits" {
     var g: Game = .{};
     g.start();
     g.phase = .playing;
+
     const a = g.addActor(0, false).?;
     a.pipe_timer = 0;
     a.age = 40;
     a.ground = true;
+
     g.hitPow();
     try std.testing.expectEqual(State.flipped, a.state);
     g.hitPow();
@@ -28,6 +30,7 @@ test "POW flips grounded enemies and expires after three hits" {
     g.hitPow();
     try std.testing.expectEqual(@as(u8, 3), g.pow_uses);
 }
+
 test "defeating an enemy queues a pipe coin, collecting five wins a round" {
     var g: Game = .{};
     g.start();
@@ -35,47 +38,57 @@ test "defeating an enemy queues a pipe coin, collecting five wins a round" {
     g.tick = 1; // Next contact pass checks slot zero.
     g.players[0].x = 64 * 16;
     g.players[0].coins = 4;
+
     const a = g.addActor(19, false).?;
     a.x = 64 * 16;
     a.y = 160 * 16;
     a.pipe_timer = 0;
     a.age = 50;
+
     g.update(.{ .{}, .{} });
     try std.testing.expectEqual(@as(u8, 5), g.players[0].coins);
     try std.testing.expectEqual(Phase.round_end, g.phase);
     try std.testing.expectEqual(@as(u8, 1), g.wins[0]);
 }
+
 test "large players shrink, small players lose; five round wins end match" {
     var g: Game = .{};
     g.start();
     g.phase = .playing;
     g.tick = 1; // Next contact pass checks slot zero.
+
     const a = g.addActor(0, false).?;
     a.pipe_timer = 0;
     a.age = 50;
     a.x = g.players[0].x;
     a.y = g.players[0].y;
+
     g.update(.{ .{}, .{} });
     try std.testing.expect(!g.players[0].big);
+
     g.players[0].invincible = 0;
     g.wins[1] = 4;
     g.update(.{ .{}, .{} }); // Player contacts alternate by slot/frame.
     g.update(.{ .{}, .{} });
     try std.testing.expectEqual(Phase.match_end, g.phase);
 }
+
 test "jump reaches underside of lower platform and horizontal movement wraps" {
     var g: Game = .{};
     g.start();
     g.phase = .playing;
     g.players[0].x = 40 * 16;
     g.players[0].y = 208 * 16;
+
     for (0..60) |_| g.update(.{ .{ .jump = true }, .{} });
     try std.testing.expect(g.bump_y == 160);
+
     g.players[0].x = 255 * 16;
     g.players[0].vx = 29;
     for (0..20) |_| g.update(.{ .{ .right = true, .run = true }, .{} });
     try std.testing.expect(g.players[0].x < 100 * 16);
 }
+
 test "pause freezes simulation and deterministic soak stays bounded" {
     var a: Game = .{};
     var b: Game = .{};
@@ -96,8 +109,10 @@ test "pause freezes simulation and deterministic soak stays bounded" {
             b.start();
         }
     }
+
     try std.testing.expectEqual(a.players, b.players);
     try std.testing.expectEqual(a.actors, b.actors);
+
     a.phase = .playing;
     a.pause();
     const tick = a.tick;
@@ -114,6 +129,7 @@ test "enemies emerge from pipes and remain on arena floors" {
         g.players[1].invincible = 60000;
         g.update(.{ .{}, .{} });
     }
+
     var count: usize = 0;
     for (g.actors) |a| if (a.active) {
         count += 1;
@@ -133,12 +149,15 @@ test "a floor bump then contact defeats a spiny and emits a pipe coin" {
     a.x = 64 * 16;
     a.y = 160 * 16;
     a.ground = true;
+
     g.bump(72 * 16, 160);
     try std.testing.expectEqual(State.flipped, a.state);
+
     g.players[0].x = 64 * 16;
     g.update(.{ .{}, .{} });
     try std.testing.expectEqual(State.dead, a.state);
     try std.testing.expectEqual(@as(u32, 1), g.defeated);
+
     var found = false;
     for (0..60) |_| {
         g.update(.{ .{}, .{} });
@@ -161,12 +180,15 @@ test "crab requires two bumps and mystery mushroom swaps unequal sizes" {
     a.x = 64 * 16;
     a.y = 160 * 16;
     a.ground = true;
+
     g.bump(72 * 16, 160);
     try std.testing.expectEqual(State.walking, a.state);
+
     a.vy = 0; // The second hit occurs after landing.
     a.ground = true;
     g.bump(72 * 16, 160);
     try std.testing.expectEqual(State.flipped, a.state);
+
     a.active = false;
     g.players[0].big = false;
     const mushroom = g.addActor(17, false).?;
@@ -186,6 +208,7 @@ test "Koopa stomp produces upright shell, and kicks bump enemies without coins" 
     koopa.pipe_timer = 0;
     koopa.x = 64 * 16;
     koopa.y = 160 * 16;
+
     g.players[0].y = 147 * 16;
     g.players[0].vy = 5;
     g.players[0].ground = false;
@@ -193,9 +216,11 @@ test "Koopa stomp produces upright shell, and kicks bump enemies without coins" 
     try std.testing.expectEqual(State.flipped, koopa.state);
     try std.testing.expect(koopa.shell_upright);
     try std.testing.expectEqual(@as(u8, 16), koopa.stomp_grace);
+
     g.players[0].x = 200 * 16;
     for (0..16) |_| g.update(.{ .{}, .{} });
     try std.testing.expectEqual(State.flipped, koopa.state);
+
     g.tick = 0;
     g.players[0].x = koopa.x;
     g.players[0].y = koopa.y;
@@ -203,6 +228,7 @@ test "Koopa stomp produces upright shell, and kicks bump enemies without coins" 
     g.update(.{ .{}, .{} });
     try std.testing.expectEqual(State.shell, koopa.state);
     try std.testing.expect(koopa.shell_upright);
+
     const spiny = g.addActor(0, false).?;
     spiny.pipe_timer = 0;
     spiny.x = koopa.x + (if (koopa.vx > 0) @as(i32, 10) else -10) * 16;
@@ -220,19 +246,23 @@ test "ROM cadence: first caption 232 ticks, first spawn 256, pipes 48" {
     var g: Game = .{};
     g.start();
     try std.testing.expectEqual(@as(u16, 232), g.timer);
+
     for (0..255) |_| g.update(.{ .{}, .{} });
     try std.testing.expectEqual(@as(u32, 0), g.spawned);
     g.update(.{ .{}, .{} });
     try std.testing.expectEqual(@as(u32, 1), g.spawned);
     try std.testing.expectEqual(@as(u8, 48), g.actors[3].pipe_timer);
+
     const x = g.actors[3].x;
     for (0..48) |_| g.update(.{ .{}, .{} });
     try std.testing.expectEqual(@as(u8, 0), g.actors[3].pipe_timer);
     try std.testing.expectEqual(@as(u32, 48 * 6), @as(u32, @intCast(@abs(g.actors[3].x - x))));
+
     g.round = 2;
     g.nextRound();
     try std.testing.expectEqual(@as(u16, 136), g.timer);
 }
+
 test "ROM recovery: 255 half-rate counts, then next speed tier" {
     var g: Game = .{};
     g.start();
@@ -242,8 +272,10 @@ test "ROM recovery: 255 half-rate counts, then next speed tier" {
     a.x = 100 * 16;
     a.y = 96 * 16;
     a.ground = true;
+
     g.bump(108 * 16, 96);
     try std.testing.expectEqual(@as(u16, 510), a.timer);
+
     g.players[0].invincible = 60000;
     g.players[1].invincible = 60000;
     for (0..509) |_| g.update(.{ .{}, .{} });
@@ -252,6 +284,7 @@ test "ROM recovery: 255 half-rate counts, then next speed tier" {
     try std.testing.expectEqual(State.walking, a.state);
     try std.testing.expectEqual(@as(i32, 10), a.speed);
 }
+
 test "POW waits for its hidden platform block and rebuilds in three eight-frame steps" {
     var g: Game = .{};
     g.start();
@@ -259,9 +292,11 @@ test "POW waits for its hidden platform block and rebuilds in three eight-frame 
     g.hitPow();
     g.hitPow();
     g.hitPow();
+
     for (0..1000) |_| g.update(.{ .{}, .{} });
     try std.testing.expectEqual(@as(u8, 3), g.pow_uses);
     try std.testing.expectEqual(@as(u16, 0), g.pow_respawn);
+
     g.bump((g.pow_block_x + 8) * 16, g.pow_block_y);
     try std.testing.expectEqual(@as(u16, 24), g.pow_respawn);
     for (0..8) |_| g.update(.{ .{}, .{} });
@@ -269,6 +304,7 @@ test "POW waits for its hidden platform block and rebuilds in three eight-frame 
     for (0..16) |_| g.update(.{ .{}, .{} });
     try std.testing.expectEqual(@as(u8, 0), g.pow_uses);
 }
+
 test "head collision stalls before falling and a fourth Koopa stomp does not award a coin" {
     var g: Game = .{};
     g.start();
@@ -280,9 +316,11 @@ test "head collision stalls before falling and a fourth Koopa stomp does not awa
         if (g.players[0].ceiling_pause > 1) break;
     }
     try std.testing.expect(g.players[0].ceiling_pause > 1);
+
     const y = g.players[0].y;
     g.update(.{ .{ .jump = true }, .{} });
     try std.testing.expectEqual(y, g.players[0].y);
+
     g.players[0].ceiling_pause = 0;
     g.players[0].y = 160 * 16;
     const a = g.addActor(10, false).?;
@@ -307,7 +345,10 @@ test "240 observed ROM frames agree on position and velocity" {
         for (trace) |expected| {
             g.update(.{ .{ .right = i != 2, .run = i == 1, .jump = i == 2 }, .{} });
             const p = g.players[0];
-            try std.testing.expectEqual(expected, [4]i32{ @divFloor(p.x, 16), @divFloor(p.y, 16) - 32, p.vx, p.vy });
+            try std.testing.expectEqual(
+                expected,
+                [4]i32{ @divFloor(p.x, 16), @divFloor(p.y, 16) - 32, p.vx, p.vy },
+            );
         }
     }
 }
@@ -315,7 +356,14 @@ test "240 observed ROM frames agree on position and velocity" {
 test "all 732 observed POW contacts agree for both sizes and three charges" {
     for (@import("fixtures/pow_reference.zig").cases) |row| {
         var g: Game = .{ .phase = .playing, .pow_uses = row.used };
-        g.players[0] = .{ .x = 120 * 16, .y = (row.top + 32) * 16, .vy = row.vy, .big = row.big, .ground = false, .last_jump = true };
+        g.players[0] = .{
+            .x = 120 * 16,
+            .y = (row.top + 32) * 16,
+            .vy = row.vy,
+            .big = row.big,
+            .ground = false,
+            .last_jump = true,
+        };
         g.update(.{ .{ .jump = row.vy < 0 }, .{} });
         const p = g.players[0];
         try std.testing.expectEqual(row.hit, g.pow_uses != row.used);
@@ -326,10 +374,20 @@ test "all 732 observed POW contacts agree for both sizes and three charges" {
 }
 
 test "POW supports jumping at each size and rejects contacts beyond its narrow edge" {
-    try std.testing.expectEqual(PowContact.standing, powInteraction(.{ .x = 120 * 16, .y = 156 * 16, .big = true, .crouch = true, .vy = 16 }, 2));
+    try std.testing.expectEqual(
+        PowContact.standing,
+        powInteraction(.{ .x = 120 * 16, .y = 156 * 16, .big = true, .crouch = true, .vy = 16 }, 2),
+    );
+
     for (0..3) |used| {
         var g: Game = .{ .phase = .playing, .pow_uses = @intCast(used) };
-        g.players[0] = .{ .x = 120 * 16, .y = (152 + powInset(@intCast(used))) * 16, .pow_ground = true, .pow_inset = powInset(@intCast(used)), .last_jump = false };
+        g.players[0] = .{
+            .x = 120 * 16,
+            .y = (152 + powInset(@intCast(used))) * 16,
+            .pow_ground = true,
+            .pow_inset = powInset(@intCast(used)),
+            .last_jump = false,
+        };
         g.update(.{ .{ .jump = true }, .{} });
         try std.testing.expect(g.players[0].vy < 0);
         var p = g.players[0];
@@ -345,6 +403,7 @@ test "players pass bottom pipes and pipe occupants resist damage bumps and POW" 
     g.players[0] = .{ .x = 216 * 16, .y = 208 * 16, .vx = 29 };
     for (0..16) |_| g.update(.{ .{ .right = true, .run = true }, .{} });
     try std.testing.expectEqual(@as(i32, 245 * 16), @mod(g.players[0].x, 256 * 16));
+
     const a = g.addActor(0, false).?;
     a.x = g.players[0].x;
     a.y = 208 * 16;
@@ -353,9 +412,11 @@ test "players pass bottom pipes and pipe occupants resist damage bumps and POW" 
     g.bump(a.x + 8 * 16, 208);
     g.hitPow();
     try std.testing.expectEqual(State.walking, a.state);
+
     g.players[0].stun = 0;
     g.update(.{ .{}, .{} });
     try std.testing.expect(g.players[0].big);
+
     // A shell cannot defeat another enemy while its pipe timer is active.
     try std.testing.expectEqual(@as(u8, 0), a.pipe_timer);
     a.x = 64 * 16;
@@ -376,6 +437,7 @@ test "two block bumps retain complete independent trajectories" {
     g.bump(184 * 16, 96);
     try std.testing.expectEqual(@as(i32, 64), g.bumps[0].x);
     try std.testing.expectEqual(@as(i32, 176), g.bumps[1].x);
+
     const observed = [_]i32{ 2, 4, 6, 7, 7, 8, 8, 8, 7, 6, 5, 4, 2 };
     for (observed, 0..) |lift, tick| {
         try std.testing.expectEqual(lift, g.bumps[0].lift());
@@ -392,6 +454,7 @@ test "skidding creates stationary four phase dust and normal walking does not" {
     g.update(.{ .{ .left = true }, .{} });
     try std.testing.expect(g.players[0].skidding);
     try std.testing.expectEqual(@as(u8, 19), g.dust[0].life);
+
     const x = g.dust[0].x;
     const y = g.dust[0].y;
     for (0..20) |_| g.update(.{ .{ .right = true }, .{} });
@@ -402,12 +465,19 @@ test "skidding creates stationary four phase dust and normal walking does not" {
 
 test "duck jump agrees with eight observed cartridge frames and retains its pose in air" {
     var g: Game = .{ .phase = .playing };
-    const observed = [_][2]i32{ .{ 123, -61 }, .{ 120, -59 }, .{ 116, -57 }, .{ 112, -55 }, .{ 109, -53 }, .{ 106, -51 }, .{ 102, -49 }, .{ 99, -47 } };
+    const observed = [_][2]i32{
+        .{ 123, -61 }, .{ 120, -59 }, .{ 116, -57 }, .{ 112, -55 },
+        .{ 109, -53 }, .{ 106, -51 }, .{ 102, -49 }, .{ 99, -47 },
+    };
     for (observed) |row| {
         g.update(.{ .{ .down = true, .jump = true }, .{} });
-        try std.testing.expectEqual(row, [2]i32{ @divFloor(g.players[0].y, 16) - 32, g.players[0].vy });
+        try std.testing.expectEqual(
+            row,
+            [2]i32{ @divFloor(g.players[0].y, 16) - 32, g.players[0].vy },
+        );
         try std.testing.expect(g.players[0].crouch);
     }
+
     g.update(.{ .{ .jump = true }, .{} });
     try std.testing.expect(g.players[0].crouch);
 }
@@ -420,44 +490,109 @@ fn cartridgeState(a: Actor) i32 {
         .shell => 4,
     };
 }
+
 fn observedActor(a: Actor) [6]i32 {
-    return .{ cartridgeState(a), @mod(@divFloor(a.x, 16), 256), @divFloor(a.y, 16) - 16, a.vx, a.vy, a.pipe_timer };
+    return .{
+        cartridgeState(a),
+        @mod(@divFloor(a.x, 16), 256),
+        @divFloor(a.y, 16) - 16,
+        a.vx,
+        a.vy,
+        a.pipe_timer,
+    };
 }
+
 test "Fighter Fly agrees with all 160 observed hop frames" {
     const reference = @import("fixtures/round_reference.zig");
     var g: Game = .{ .phase = .playing, .tick = reference.initial_frame };
-    g.actors[0] = .{ .active = true, .kind = 3, .x = 112 * 16, .y = 96 * 16, .vx = 6, .pipe_timer = 0, .ground = true };
+    g.actors[0] = .{
+        .active = true,
+        .kind = 3,
+        .x = 112 * 16,
+        .y = 96 * 16,
+        .vx = 6,
+        .pipe_timer = 0,
+        .ground = true,
+    };
+
     for (reference.fly, 0..) |row, tick| {
         g.spawn_clock = 0;
         g.update(.{ .{}, .{} });
         const a = g.actors[0];
-        const actual = [5]i32{ @divFloor(a.x, 16), @divFloor(a.y, 16) - 16, a.vx, a.vy, a.hop_wait };
+        const actual = [5]i32{
+            @divFloor(a.x, 16),
+            @divFloor(a.y, 16) - 16,
+            a.vx,
+            a.vy,
+            a.hop_wait,
+        };
         if (!std.mem.eql(i32, &row, &actual)) std.debug.print("fly frame {d}\n", .{tick});
         try std.testing.expectEqual(row, actual);
     }
 }
+
 test "twelve full pipe return traces retain original position velocity timer and state" {
     const reference = @import("fixtures/round_reference.zig");
     for (reference.pipes) |trace| {
-        var g: Game = .{ .phase = .playing, .tick = reference.initial_frame, .pipe_age = reference.pipe_age };
+        var g: Game = .{
+            .phase = .playing,
+            .tick = reference.initial_frame,
+            .pipe_age = reference.pipe_age,
+        };
         const speed: i32 = if (trace.fast) 32 else 6;
-        g.actors[0] = .{ .active = true, .kind = trace.kind, .x = @as(i32, if (trace.right) 208 else 78) * 16, .y = 208 * 16, .vx = if (trace.right) speed else -speed, .facing_left = !trace.right, .pipe_timer = 0, .ground = true, .state = if (trace.state == 4) .shell else .walking };
+        g.actors[0] = .{
+            .active = true,
+            .kind = trace.kind,
+            .x = @as(i32, if (trace.right) 208 else 78) * 16,
+            .y = 208 * 16,
+            .vx = if (trace.right) speed else -speed,
+            .facing_left = !trace.right,
+            .pipe_timer = 0,
+            .ground = true,
+            .state = if (trace.state == 4) .shell else .walking,
+        };
+
         for (&g.players) |*p| p.invincible = 60000;
         for (trace.rows, 0..) |row, tick| {
             g.spawn_clock = 0;
             g.update(.{ .{}, .{} });
             const actual = observedActor(g.actors[0]);
-            if (!std.mem.eql(i32, &row, &actual)) std.debug.print("pipe kind {d} state {d} right {} fast {} frame {d}\n", .{ trace.kind, trace.state, trace.right, trace.fast, tick });
+            if (!std.mem.eql(i32, &row, &actual)) std.debug.print(
+                "pipe kind {d} state {d} right {} fast {} frame {d}\n",
+                .{ trace.kind, trace.state, trace.right, trace.fast, tick },
+            );
             try std.testing.expectEqual(row, actual);
         }
     }
 }
+
 test "sixteen original enemy pairs agree over twelve consecutive frames" {
     const reference = @import("fixtures/round_reference.zig");
     for (reference.pairs) |trace| {
         var g: Game = .{ .phase = .playing, .tick = reference.initial_frame };
-        g.actors[0] = .{ .active = true, .kind = trace.kind, .x = 116 * 16, .y = 96 * 16, .vx = -6, .facing_left = true, .pipe_timer = 0, .ground = true, .state = if (trace.flipped) .flipped else .walking, .timer = if (trace.flipped) 200 else 0 };
-        g.actors[1] = .{ .active = true, .kind = if (trace.shell) 10 else 0, .x = 104 * 16, .y = 96 * 16, .vx = if (trace.shell) 32 else 6, .pipe_timer = 0, .ground = true, .state = if (trace.shell) .shell else .walking };
+        g.actors[0] = .{
+            .active = true,
+            .kind = trace.kind,
+            .x = 116 * 16,
+            .y = 96 * 16,
+            .vx = -6,
+            .facing_left = true,
+            .pipe_timer = 0,
+            .ground = true,
+            .state = if (trace.flipped) .flipped else .walking,
+            .timer = if (trace.flipped) 200 else 0,
+        };
+        g.actors[1] = .{
+            .active = true,
+            .kind = if (trace.shell) 10 else 0,
+            .x = 104 * 16,
+            .y = 96 * 16,
+            .vx = if (trace.shell) 32 else 6,
+            .pipe_timer = 0,
+            .ground = true,
+            .state = if (trace.shell) .shell else .walking,
+        };
+
         for (&g.players) |*p| p.invincible = 60000;
         for (trace.rows, 0..) |row, tick| {
             g.spawn_clock = 0;
@@ -465,20 +600,35 @@ test "sixteen original enemy pairs agree over twelve consecutive frames" {
             var actual: [16]i32 = undefined;
             for (0..2) |n| {
                 const a = g.actors[n];
-                const values = [8]i32{ cartridgeState(a), @divFloor(a.x, 16), @divFloor(a.y, 16) - 16, a.vx, a.vy, a.pair_cooldown, a.contact_lock, @intFromBool(a.turning) };
+                const values = [8]i32{
+                    cartridgeState(a),
+                    @divFloor(a.x, 16),
+                    @divFloor(a.y, 16) - 16,
+                    a.vx,
+                    a.vy,
+                    a.pair_cooldown,
+                    a.contact_lock,
+                    @intFromBool(a.turning),
+                };
                 @memcpy(actual[n * 8 ..][0..8], &values);
             }
-            if (!std.mem.eql(i32, &row, &actual)) std.debug.print("pair kind {d} shell {} flipped {} frame {d}\n", .{ trace.kind, trace.shell, trace.flipped, tick });
+            if (!std.mem.eql(i32, &row, &actual)) std.debug.print(
+                "pair kind {d} shell {} flipped {} frame {d}\n",
+                .{ trace.kind, trace.shell, trace.flipped, tick },
+            );
             try std.testing.expectEqual(row, actual);
         }
+
         try std.testing.expectEqual(@as(u32, 0), g.defeated);
         try std.testing.expectEqual(@as(u8, 0), g.pending_coins);
     }
 }
+
 test "player death agrees with 169 observed frames including freeze flight and exit delay" {
     const reference = @import("fixtures/round_reference.zig");
     var g: Game = .{ .phase = .playing };
     g.killPlayer(0);
+
     for (reference.death, 0..) |row, tick| {
         if (tick > 0) g.update(.{ .{}, .{} });
         const p = g.players[0];
@@ -486,19 +636,31 @@ test "player death agrees with 169 observed frames including freeze flight and e
         if (!std.mem.eql(i32, &row, &actual)) std.debug.print("death frame {d}\n", .{tick});
         try std.testing.expectEqual(row, actual);
     }
+
     try std.testing.expectEqual(@as(u16, 16), g.timer);
 }
+
 test "floor bump and POW bounce match the original player traces" {
     const reference = @import("fixtures/round_reference.zig");
     for (0..2) |mode| {
         var g: Game = .{ .phase = .playing };
         const trace = if (mode == 0) &reference.floor_bounce else &reference.pow_bounce;
         if (mode == 0) g.players[1] = .{ .x = 64 * 16, .y = 208 * 16 } else g.pow_timer = 16;
+
         for (trace, 0..) |row, tick| {
             g.update(.{ .{}, .{ .jump = mode == 0 } });
             const p = g.players[0];
-            const actual = [5]i32{ @divFloor(p.x, 16), @divFloor(p.y, 16) - 32, p.vx, p.vy, p.floor_stun };
-            if (!std.mem.eql(i32, &row, &actual)) std.debug.print("bounce mode {d} frame {d}\n", .{ mode, tick });
+            const actual = [5]i32{
+                @divFloor(p.x, 16),
+                @divFloor(p.y, 16) - 32,
+                p.vx,
+                p.vy,
+                p.floor_stun,
+            };
+            if (!std.mem.eql(i32, &row, &actual)) std.debug.print(
+                "bounce mode {d} frame {d}\n",
+                .{ mode, tick },
+            );
             try std.testing.expectEqual(row, actual);
         }
     }
@@ -521,6 +683,7 @@ test "five Koopa stomp recoveries agree on orientation and fourth-recovery speed
         try std.testing.expectEqual(row[0], cartridgeState(a.*));
         try std.testing.expectEqual(row[1], @as(i32, if (a.shell_upright) 128 else 0));
         try std.testing.expectEqual(row[2], @as(i32, a.koopa_cycle));
+
         a.timer = 0;
         g.players[0] = .{ .x = 64 * 16, .invincible = 60000 };
         g.update(.{ .{}, .{} });
@@ -528,6 +691,7 @@ test "five Koopa stomp recoveries agree on orientation and fourth-recovery speed
         try std.testing.expectEqual(row[4], a.vx);
         try std.testing.expectEqual(row[5], @as(i32, a.koopa_cycle));
     }
+
     a.state = .walking;
     a.pipe_timer = 0;
     a.ground = true;
@@ -536,6 +700,7 @@ test "five Koopa stomp recoveries agree on orientation and fourth-recovery speed
     try std.testing.expectEqual(State.flipped, a.state);
     try std.testing.expect(!a.shell_upright);
 }
+
 test "all 41 observed floor-bump edge probes agree on knockback and stun" {
     const reference = @import("fixtures/round_reference.zig");
     for (reference.bounce_grid) |row| {
@@ -544,7 +709,10 @@ test "all 41 observed floor-bump edge probes agree on knockback and stun" {
         g.bump(72 * 16, 160);
         g.update(.{ .{}, .{} });
         const p = g.players[0];
-        try std.testing.expectEqual([3]i32{ row[1], row[2], row[3] }, [3]i32{ p.vx, p.vy, p.floor_stun });
+        try std.testing.expectEqual(
+            [3]i32{ row[1], row[2], row[3] },
+            [3]i32{ p.vx, p.vy, p.floor_stun },
+        );
     }
 }
 
@@ -553,16 +721,19 @@ test "battle slot pools retain coins below the reserved Koopa and stop full norm
     for (0..4) |slot| g.actors[slot] = .{ .active = true, .kind = 19 };
     g.spawn();
     try std.testing.expectEqual(@as(u32, 0), g.spawned);
+
     g.actors[3].active = false;
     g.spawn();
     try std.testing.expectEqual(@as(u32, 1), g.spawned);
     try std.testing.expectEqual(@as(u8, 0), g.actors[3].kind);
+
     const boo = g.battleActor(7).?;
     const item = g.battleActor(16).?;
     const koopa = g.battleActor(10).?;
     try std.testing.expectEqual(@as(usize, 6), g.actorSlot(boo));
     try std.testing.expectEqual(@as(usize, 8), g.actorSlot(item));
     try std.testing.expectEqual(@as(usize, 11), g.actorSlot(koopa));
+
     g.actors[0] = .{ .active = true, .kind = 0, .state = .dead, .y = 240 * 16 };
     g.moveActor(&g.actors[0]);
     try std.testing.expect(g.actors[0].active);
@@ -573,15 +744,49 @@ test "battle slot pools retain coins below the reserved Koopa and stop full norm
 
 fn pvpObserved(g: *const Game) [2][8]i32 {
     var result: [2][8]i32 = undefined;
-    for (g.players, 0..) |p, n| result[n] = .{ @mod(@divFloor(p.x, 16), 256), @mod(@divFloor(p.y, 16) - 32, 256), p.vx, p.vy, p.floor_stun, if (p.facing_left) 2 else 1, @intFromBool(p.crouch), if (p.contact_ground or p.pow_ground) 4 else 0 };
+    for (g.players, 0..) |p, n| result[n] = .{
+        @mod(@divFloor(p.x, 16), 256),
+        @mod(@divFloor(p.y, 16) - 32, 256),
+        p.vx,
+        p.vy,
+        p.floor_stun,
+        if (p.facing_left) 2 else 1,
+        @intFromBool(p.crouch),
+        if (p.contact_ground or p.pow_ground) 4 else 0,
+    };
     return result;
 }
+
 fn pvpInitial(spec: @import("fixtures/pvp_reference.zig").Initial) Game {
-    return .{ .phase = .playing, .player_contact_cooldown = spec.cool, .players = .{
-        .{ .x = spec.x0 * 16, .y = (spec.y0 + 32) * 16, .vx = spec.vx0, .vy = spec.vy0, .big = spec.big0, .crouch = spec.duck0, .ground = false, .invincible = spec.inv },
-        .{ .x = spec.x1 * 16, .y = (spec.y1 + 32) * 16, .vx = spec.vx1, .vy = spec.vy1, .big = spec.big1, .crouch = spec.duck1, .ground = false, .invincible = spec.inv, .facing_left = true },
-    } };
+    return .{
+        .phase = .playing,
+        .player_contact_cooldown = spec.cool,
+        .players = .{
+            .{
+                .x = spec.x0 * 16,
+                .y = (spec.y0 + 32) * 16,
+                .vx = spec.vx0,
+                .vy = spec.vy0,
+                .big = spec.big0,
+                .crouch = spec.duck0,
+                .ground = false,
+                .invincible = spec.inv,
+            },
+            .{
+                .x = spec.x1 * 16,
+                .y = (spec.y1 + 32) * 16,
+                .vx = spec.vx1,
+                .vy = spec.vy1,
+                .big = spec.big1,
+                .crouch = spec.duck1,
+                .ground = false,
+                .invincible = spec.inv,
+                .facing_left = true,
+            },
+        },
+    };
 }
+
 fn pvpExpected(raw: [2][8]i32) [2][8]i32 {
     var result = raw;
     for (&result) |*row| {
@@ -590,6 +795,7 @@ fn pvpExpected(raw: [2][8]i32) [2][8]i32 {
     }
     return result;
 }
+
 test "945 original player contact cases agree after the player physics pass" {
     for (@import("fixtures/pvp_reference.zig").grid, 0..) |row, number| {
         var g = pvpInitial(row.initial);
@@ -606,6 +812,7 @@ test "945 original player contact cases agree after the player physics pass" {
             p.contact_ground = playerFloorProbe(p.*);
             p.pow_ground = pre[7] & 4 != 0 and !p.contact_ground;
         }
+
         g.playerContact();
         const expected = pvpExpected(row.after.players);
         const actual = pvpObserved(&g);
@@ -614,6 +821,7 @@ test "945 original player contact cases agree after the player physics pass" {
         try std.testing.expectEqual(row.after.cooldown, g.player_contact_cooldown);
     }
 }
+
 test "fourteen original forty-frame player-contact traces agree" {
     for (@import("fixtures/pvp_reference.zig").traces, 0..) |trace, number| {
         var g = pvpInitial(trace.initial);
@@ -621,12 +829,16 @@ test "fourteen original forty-frame player-contact traces agree" {
             g.update(.{ .{}, .{} });
             const expected = pvpExpected(row.players);
             const actual = pvpObserved(&g);
-            if (!std.meta.eql(expected, actual)) std.debug.print("PVP trace {d} frame {d}\n", .{ number, tick });
+            if (!std.meta.eql(expected, actual)) std.debug.print(
+                "PVP trace {d} frame {d}\n",
+                .{ number, tick },
+            );
             try std.testing.expectEqual(expected, actual);
             try std.testing.expectEqual(row.cooldown, g.player_contact_cooldown);
         }
     }
 }
+
 test "Koopa shells can be kicked during either player's temporary invincibility" {
     for (0..2) |player| for ([_]bool{ false, true }) |upright| {
         var g: Game = .{ .phase = .playing };
@@ -637,6 +849,7 @@ test "Koopa shells can be kicked during either player's temporary invincibility"
         a.state = .flipped;
         a.timer = 400;
         a.shell_upright = upright;
+
         g.players[player].invincible = 120;
         g.update(.{ .{}, .{} });
         try std.testing.expectEqual(State.shell, a.state);
@@ -654,6 +867,7 @@ test "Continue preserves results during all sixteen exit frames and initializes 
         g.update(.{ .{}, .{} });
         g.activate();
         try std.testing.expectEqual(@as(u8, 17), g.result_exit);
+
         for (0..16) |frame| {
             g.update(.{ .{}, .{} });
             try std.testing.expectEqual(phase, g.phase);
@@ -662,10 +876,14 @@ test "Continue preserves results during all sixteen exit frames and initializes 
             try std.testing.expectEqual([2]u8{ 5, 3 }, g.wins);
             g.activate(); // Held/repeated confirm cannot skip or restart the panels.
         }
+
         g.update(.{ .{}, .{} });
         try std.testing.expectEqual(Phase.ready, g.phase);
         try std.testing.expectEqual(@as(u16, if (phase == .match_end) 1 else 9), g.round);
-        try std.testing.expectEqual(if (phase == .match_end) [2]u8{ 0, 0 } else [2]u8{ 5, 3 }, g.wins);
+        try std.testing.expectEqual(
+            if (phase == .match_end) [2]u8{ 0, 0 } else [2]u8{ 5, 3 },
+            g.wins,
+        );
     }
 }
 
@@ -674,11 +892,13 @@ test "enemy pipe spawns emit no sound and legitimate damage still emits hurt onc
     g.spawn();
     try std.testing.expectEqual(@as(u32, 1), g.spawned);
     try std.testing.expectEqual(@as(usize, 0), g.sound_count);
+
     for ([_]u8{ 0, 2, 3, 7, 10 }) |kind| {
         const a = g.addActor(kind, false).?;
         try std.testing.expectEqual(@as(usize, 0), g.sound_count);
         a.active = false;
     }
+
     g.actors = @splat(.{});
     const a = g.addActor(0, false).?;
     a.x = g.players[0].x;
@@ -686,12 +906,14 @@ test "enemy pipe spawns emit no sound and legitimate damage still emits hurt onc
     // A hidden enemy must not produce a damage sound, either.
     g.update(.{ .{}, .{} });
     try std.testing.expectEqual(@as(usize, 0), g.sound_count);
+
     a.pipe_timer = 0;
     a.pipe_protected = false;
     a.x = g.players[0].x;
     a.y = g.players[0].y;
     g.update(.{ .{}, .{} });
     try std.testing.expectEqualSlices(Sound, &.{.hurt}, g.sounds[0..g.sound_count]);
+
     g.sound_count = 0;
     g.update(.{ .{}, .{} });
     try std.testing.expectEqual(@as(usize, 0), g.sound_count);
