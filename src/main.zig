@@ -147,11 +147,7 @@ fn keyAction(a: *App, key: c.SDL_Scancode) void {
         },
         c.SDL_SCANCODE_P => g.pause(),
         c.SDL_SCANCODE_ESCAPE => {
-            switch (g.phase) {
-                .playing, .ready => g.pause(),
-                .title => {},
-                else => g.phase = .title,
-            }
+            if (g.canPause()) g.pause() else if (g.phase != .title) g.phase = .title;
         },
         c.SDL_SCANCODE_R => {
             if (g.phase == .round_end or g.phase == .match_end) g.start();

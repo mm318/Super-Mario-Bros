@@ -155,6 +155,31 @@ test "pause menu resumes, restarts, or exits to the title" {
     try std.testing.expectEqual(Phase.playing, g.phase);
 }
 
+test "the death sequence pauses, but the results screen does not" {
+    var g: Game = .{};
+    g.start();
+    g.phase = .playing;
+    g.killPlayer(0);
+    try std.testing.expectEqual(Phase.round_end, g.phase);
+    try std.testing.expect(g.canPause());
+
+    g.pause();
+    try std.testing.expectEqual(Phase.paused, g.phase);
+    const frozen = g.timer;
+    for (0..60) |_| g.update(.{ .{}, .{} });
+    try std.testing.expectEqual(frozen, g.timer);
+    g.pause();
+    try std.testing.expectEqual(Phase.round_end, g.phase);
+
+    while (g.timer > 16) g.update(.{ .{}, .{} });
+    try std.testing.expect(!g.canPause());
+    g.pause();
+    try std.testing.expectEqual(Phase.round_end, g.phase);
+
+    g.phase = .title;
+    try std.testing.expect(!g.canPause());
+}
+
 test "enemies emerge from pipes and remain on arena floors" {
     var g: Game = .{};
     g.start();

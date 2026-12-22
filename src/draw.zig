@@ -161,7 +161,8 @@ pub const Frame = struct {
             f.blit(art.layout.hud_coin[i], x, 15, false, false);
         };
 
-        const ended = g.phase == .round_end or g.phase == .match_end;
+        const shown = if (g.phase == .paused) g.previous_phase else g.phase;
+        const ended = shown == .round_end or shown == .match_end;
         if (ended and g.players[g.winner].coins >= 5) {
             const x: i32 = if (g.winner == 0) 52 else 140;
             f.backgroundPatch(art.layout.backdrops[variant], x, 12, 64, 16);
@@ -315,15 +316,15 @@ pub const Frame = struct {
                 f.panel(31, 57, 194, 110);
                 f.center(.display, 73, "PAUSED", .{ .fg = 0xffffdb43 }, 2);
 
-                // Widest option is 17 characters; center that column with its cursor.
-                const left = 31 + (194 - (12 + 17 * fonts.advance)) / 2;
+                // Left-aligned column; the widest option (17 characters) sits centered.
+                const left = 31 + (194 - 17 * fonts.advance) / 2;
                 const options = .{ "RESUME GAME", "RESTART GAME", "EXIT TO MAIN MENU" };
                 inline for (options, 0..) |s, i| {
                     const y: i32 = 105 + @as(i32, @intCast(i)) * 19;
                     const selected = @backingInt(g.pause_menu) == i;
                     const col: u32 = if (selected) 0xffffdb43 else 0xffb8c8b8;
-                    f.text(.dialogue, left + 12, y, s, .{ .fg = col }, 1);
-                    if (selected) f.cursor(left, y, col);
+                    f.text(.dialogue, left, y, s, .{ .fg = col }, 1);
+                    if (selected) f.cursor(left - 12, y, col);
                 }
             },
             .round_end, .match_end => {

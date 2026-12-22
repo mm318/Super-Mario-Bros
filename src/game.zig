@@ -262,11 +262,20 @@ pub const Game = struct {
     pub fn pause(g: *Game) void {
         if (g.phase == .paused) {
             g.phase = g.previous_phase;
-        } else if (g.phase == .playing or g.phase == .ready) {
+        } else if (g.canPause()) {
             g.previous_phase = g.phase;
             g.phase = .paused;
             g.pause_menu = .resume_game;
         }
+    }
+
+    /// Play, the round intro, and the death or victory animation before the results screen.
+    pub fn canPause(g: *const Game) bool {
+        return switch (g.phase) {
+            .playing, .ready => true,
+            .round_end, .match_end => g.timer > 16 and g.result_exit == 0,
+            else => false,
+        };
     }
 
     /// Moves the title or pause menu cursor, wrapping at either end.
