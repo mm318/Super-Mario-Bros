@@ -287,17 +287,21 @@ pub const Frame = struct {
             .title => {
                 f.shade();
                 f.panel(19, 36, 218, 154);
-                f.center(.dialogue, 48, "SUPER MARIO BROS. 3", .{ .fg = 0xfff8d878 }, 1);
-                f.center(.display, 62, "BATTLE GAME", .{ .fg = 0xffffffff }, 2);
+
+                // Two blocks, title (30 px) and menu (46 px), spaced evenly in the panel.
+                const gap = (154 - 30 - 46) / 3;
+                const title_y = 36 + gap;
+                f.center(.dialogue, title_y, "SUPER MARIO BROS. 3", .{ .fg = 0xfff8d878 }, 1);
+                f.center(.display, title_y + 14, "BATTLE GAME", .{ .fg = 0xffffffff }, 2);
+
+                const menu_y = title_y + 30 + gap;
                 const items = .{ "2 PLAYERS", "1 PLAYER VS CPU", "HOW TO PLAY" };
                 inline for (items, 0..) |s, i| {
-                    const y: i32 = 102 + @as(i32, @intCast(i)) * 19;
+                    const y: i32 = menu_y + @as(i32, @intCast(i)) * 19;
                     const col: u32 = if (g.menu == i) 0xffffdb43 else 0xffb8c8b8;
                     f.text(.dialogue, 48, y, s, .{ .fg = col }, 1);
                     if (g.menu == i) f.cursor(36, y, col);
                 }
-                f.center(.dialogue, 168, "PRESS ENTER OR START", .{ .fg = 0xffb0e878 }, 1);
-                f.center(.dialogue, 203, "5 GAMES TO WIN", .{ .fg = 0xffd0e0d0 }, 1);
             },
             .ready => {
                 const id = if (g.round == 1 and g.timer > 136)
@@ -308,11 +312,19 @@ pub const Frame = struct {
             },
             .paused => {
                 f.shade();
-                f.panel(31, 66, 194, 91);
-                f.center(.display, 76, "PAUSED", .{ .fg = 0xffffdb43 }, 2);
-                f.center(.dialogue, 105, "ENTER OR P TO RESUME", .{ .fg = 0xffffffff }, 1);
-                f.center(.dialogue, 122, "R TO RESTART MATCH", .{ .fg = 0xffb8d0b8 }, 1);
-                f.center(.dialogue, 139, "ESC FOR TITLE", .{ .fg = 0xffb8d0b8 }, 1);
+                f.panel(31, 57, 194, 110);
+                f.center(.display, 73, "PAUSED", .{ .fg = 0xffffdb43 }, 2);
+
+                // Widest option is 17 characters; center that column with its cursor.
+                const left = 31 + (194 - (12 + 17 * fonts.advance)) / 2;
+                const options = .{ "RESUME GAME", "RESTART GAME", "EXIT TO MAIN MENU" };
+                inline for (options, 0..) |s, i| {
+                    const y: i32 = 105 + @as(i32, @intCast(i)) * 19;
+                    const selected = @backingInt(g.pause_menu) == i;
+                    const col: u32 = if (selected) 0xffffdb43 else 0xffb8c8b8;
+                    f.text(.dialogue, left + 12, y, s, .{ .fg = col }, 1);
+                    if (selected) f.cursor(left, y, col);
+                }
             },
             .round_end, .match_end => {
                 const caption = art.layout.victory_caption[g.winner][@min(g.victory_tick / 4, 3)];
@@ -320,28 +332,30 @@ pub const Frame = struct {
             },
             .help => {
                 f.shade();
-                f.panel(7, 28, 242, 176);
-                f.center(.display, 34, "HOW TO PLAY", .{ .fg = 0xffffdb43 }, 2);
-                const lines = .{
-                    "Bump floors to flip enemies.",
-                    "Touch flipped ones to kick.",
-                    "Collect coins from pipes.",
-                    "5 coins win a round.",
-                    "5 rounds win the match.",
-                    "POW flips enemies 3 times.",
-                    "Mushroom grows. ? swaps you.",
-                    "",
-                    "P1  F H move, G down,",
-                    "    S jump, A run.",
-                    "P2  Arrows move and down,",
-                    "    comma jump, M run.",
-                    "Pads  D pad, A jump, X run.",
+                f.panel(19, 36, 218, 154);
+                f.center(.display, 50, "HOW TO PLAY", .{ .fg = 0xffffdb43 }, 2);
+
+                // Action labels, then each player's key centered in its column.
+                const columns = [_]i32{ 116, 196 };
+                const header: Ink = .{ .fg = 0xffffdb43 };
+                f.text(.dialogue, columns[0] - 32, 84, "Player 1", header, 1);
+                f.text(.dialogue, columns[1] - 32, 84, "Player 2", header, 1);
+                const rows = .{
+                    .{ "Left", "F", "Left" },
+                    .{ "Right", "H", "Right" },
+                    .{ "Crouch", "G", "Down" },
+                    .{ "Jump", "S", "Comma" },
+                    .{ "Run", "A", "M" },
                 };
-                inline for (lines, 0..) |s, i| {
-                    const y = 56 + @as(i32, @intCast(i)) * fonts.line_height;
-                    f.text(.dialogue, 16, y, s, .{ .fg = 0xffd8e8d8 }, 1);
+                inline for (rows, 0..) |row, i| {
+                    const y = 104 + @as(i32, @intCast(i)) * 16;
+                    f.text(.dialogue, 32, y, row[0], .{ .fg = 0xffb8c8b8 }, 1);
+                    inline for (columns, 1..) |x, c| {
+                        const key = row[c];
+                        const left = x - @as(i32, key.len * fonts.advance / 2);
+                        f.text(.dialogue, left, y, key, .{ .fg = 0xffffffff }, 1);
+                    }
                 }
-                f.center(.dialogue, 190, "Press ENTER to go back.", .{ .fg = 0xffffdb43 }, 1);
             },
             else => {},
         }

@@ -120,6 +120,41 @@ test "pause freezes simulation and deterministic soak stays bounded" {
     try std.testing.expectEqual(tick, a.tick);
 }
 
+test "pause menu resumes, restarts, or exits to the title" {
+    var g: Game = .{ .bot = true };
+    g.start();
+    g.phase = .playing;
+    g.round = 3;
+
+    g.pause();
+    try std.testing.expectEqual(Phase.paused, g.phase);
+    try std.testing.expectEqual(sim.PauseOption.resume_game, g.pause_menu);
+    g.activate();
+    try std.testing.expectEqual(Phase.playing, g.phase);
+
+    g.pause();
+    g.navigate(-1);
+    try std.testing.expectEqual(sim.PauseOption.main_menu, g.pause_menu);
+    g.navigate(1);
+    g.navigate(1);
+    try std.testing.expectEqual(sim.PauseOption.restart_game, g.pause_menu);
+    g.activate();
+    try std.testing.expectEqual(Phase.ready, g.phase);
+    try std.testing.expectEqual(@as(u16, 1), g.round);
+    try std.testing.expect(g.bot);
+
+    g.pause();
+    try std.testing.expectEqual(sim.PauseOption.resume_game, g.pause_menu);
+    g.navigate(-1);
+    g.activate();
+    try std.testing.expectEqual(Phase.title, g.phase);
+
+    g.phase = .playing;
+    g.pause();
+    g.pause();
+    try std.testing.expectEqual(Phase.playing, g.phase);
+}
+
 test "enemies emerge from pipes and remain on arena floors" {
     var g: Game = .{};
     g.start();

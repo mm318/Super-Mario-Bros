@@ -71,9 +71,10 @@ Serve the whole `zig-out/web` directory over HTTP. The included
 | Run | A | M | X |
 | Crouch | G | Down | D-pad down |
 
-Enter/Start starts, advances rounds, and pauses. P pauses/resumes. Escape
-pauses; Escape again returns to the title. On pause/results, R restarts the
-match. F2 mutes. F11 toggles native fullscreen.
+Enter/Start starts, advances rounds, and pauses; P or Escape also pause. The
+pause menu offers Resume Game, Restart Game, and Exit to Main Menu: Up/Down
+choose, Enter selects, Escape resumes, and no other key responds. On the
+results screen, R restarts the match. F2 mutes. F11 toggles native fullscreen.
 
 Bump platforms from underneath to overturn enemies, then touch them to kick
 them away. Defeated enemies release pipe coins. Collect five coins or outlast

@@ -15,6 +15,8 @@ pub const Input = struct {
     down: bool = false,
 };
 
+pub const PauseOption = enum(u8) { resume_game, restart_game, main_menu };
+
 pub const Platform = struct { x: i32, y: i32, w: i32 };
 
 pub const platforms = [_]Platform{
@@ -165,6 +167,7 @@ pub const Game = struct {
     rng: u32 = 0x3191,
     bot: bool = false,
     menu: u8 = 0,
+    pause_menu: PauseOption = .resume_game,
     sounds: [16]Sound = undefined,
     sound_count: usize = 0,
 
@@ -236,7 +239,11 @@ pub const Game = struct {
                 }
             },
             .help => g.phase = .title,
-            .paused => g.phase = g.previous_phase,
+            .paused => switch (g.pause_menu) {
+                .resume_game => g.phase = g.previous_phase,
+                .restart_game => g.start(),
+                .main_menu => g.phase = .title,
+            },
             .round_end, .match_end => {
                 if (!g.resultsInputReady()) return;
                 if (g.result_quit) {
@@ -258,7 +265,21 @@ pub const Game = struct {
         } else if (g.phase == .playing or g.phase == .ready) {
             g.previous_phase = g.phase;
             g.phase = .paused;
+            g.pause_menu = .resume_game;
         }
+    }
+
+    /// Moves the title or pause menu cursor, wrapping at either end.
+    pub fn navigate(g: *Game, dir: i8) void {
+        switch (g.phase) {
+            .title => g.menu = @intCast(@mod(@as(i16, g.menu) + dir, 3)),
+            .paused => {
+                const option = @mod(@as(i16, @backingInt(g.pause_menu)) + dir, 3);
+                g.pause_menu = @fromBackingInt(@intCast(option));
+            },
+            else => return,
+        }
+        g.sound(.select);
     }
 
     pub fn win(g: *Game, who: usize) void {

@@ -127,15 +127,20 @@ fn sdlAppIterate(state: ?*anyopaque) !c.SDL_AppResult {
     return c.SDL_APP_CONTINUE;
 }
 
-fn navigate(a: *App, dir: i8) void {
-    if (a.game.phase == .title) {
-        a.game.menu = @intCast(@mod(@as(i16, a.game.menu) + dir, 3));
-        a.game.sound(.select);
-    }
-}
-
 fn keyAction(a: *App, key: c.SDL_Scancode) void {
     const g = &a.game;
+    if (g.phase == .paused) {
+        // The pause menu answers only to its cursor, ENTER, and ESC.
+        switch (key) {
+            c.SDL_SCANCODE_UP => g.navigate(-1),
+            c.SDL_SCANCODE_DOWN => g.navigate(1),
+            c.SDL_SCANCODE_RETURN => g.activate(),
+            c.SDL_SCANCODE_ESCAPE => g.pause(),
+            else => {},
+        }
+        return;
+    }
+
     switch (key) {
         c.SDL_SCANCODE_RETURN, c.SDL_SCANCODE_SPACE => {
             if (g.phase == .playing) g.pause() else g.activate();
@@ -149,16 +154,16 @@ fn keyAction(a: *App, key: c.SDL_Scancode) void {
             }
         },
         c.SDL_SCANCODE_R => {
-            if (g.phase == .paused or g.phase == .round_end or g.phase == .match_end) g.start();
+            if (g.phase == .round_end or g.phase == .match_end) g.start();
         },
-        c.SDL_SCANCODE_UP => navigate(a, -1),
+        c.SDL_SCANCODE_UP => g.navigate(-1),
         c.SDL_SCANCODE_LEFT, c.SDL_SCANCODE_RIGHT, c.SDL_SCANCODE_F, c.SDL_SCANCODE_H => {
             if ((g.phase == .round_end or g.phase == .match_end) and g.resultsInputReady()) {
                 g.result_quit = !g.result_quit;
                 g.sound(.select);
             }
         },
-        c.SDL_SCANCODE_DOWN, c.SDL_SCANCODE_G => navigate(a, 1),
+        c.SDL_SCANCODE_DOWN, c.SDL_SCANCODE_G => g.navigate(1),
         c.SDL_SCANCODE_F2 => a.audio.muted = !a.audio.muted,
         c.SDL_SCANCODE_F11 => {
             const windowed = c.SDL_GetWindowFlags(a.window) & c.SDL_WINDOW_FULLSCREEN == 0;
@@ -209,10 +214,10 @@ fn sdlAppEvent(state: ?*anyopaque, event: *c.SDL_Event) !c.SDL_AppResult {
                         a.game.result_quit = !a.game.result_quit;
                     }
                 },
-                c.SDL_GAMEPAD_BUTTON_DPAD_UP => navigate(a, -1),
-                c.SDL_GAMEPAD_BUTTON_DPAD_DOWN => navigate(a, 1),
+                c.SDL_GAMEPAD_BUTTON_DPAD_UP => keyAction(a, c.SDL_SCANCODE_UP),
+                c.SDL_GAMEPAD_BUTTON_DPAD_DOWN => keyAction(a, c.SDL_SCANCODE_DOWN),
                 c.SDL_GAMEPAD_BUTTON_SOUTH => {
-                    if (a.game.phase != .playing) a.game.activate();
+                    if (a.game.phase != .playing) keyAction(a, c.SDL_SCANCODE_RETURN);
                 },
                 else => {},
             }
