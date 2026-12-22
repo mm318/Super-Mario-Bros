@@ -54,17 +54,20 @@ pub fn build(b: *std.Build) void {
     const c_mod = translator.createModule();
     app_mod.addImport("c", c_mod);
 
+    // The computer player simulates far ahead, so debug tests are optimized
+    // too, with every safety check still on.
+    const test_optimize = if (optimize == .debug) .safe else optimize;
     const battle_mod = b.createModule(.{
         .root_source_file = b.path("src/lib.zig"),
         .target = target,
-        .optimize = optimize,
+        .optimize = test_optimize,
     });
     addAssets(b, battle_mod);
 
     const test_mod = b.createModule(.{
         .root_source_file = b.path("tests/root.zig"),
         .target = target,
-        .optimize = optimize,
+        .optimize = test_optimize,
         .link_libc = true,
     });
     test_mod.addImport("battle", battle_mod);
@@ -75,6 +78,7 @@ pub fn build(b: *std.Build) void {
     test_mod.linkLibrary(sdl_lib);
 
     const tests = b.addTest(.{ .root_module = test_mod });
+    tests.bundle_ubsan_rt = true; // For SDL's C code when it is a debug build.
     const run_tests = b.addRunArtifact(tests);
     run_tests.setCwd(b.path("."));
     b.step("test", "Test battle mechanics and rendering").dependOn(&run_tests.step);

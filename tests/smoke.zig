@@ -7,10 +7,11 @@ const sim = battle.game;
 test "1200 autoplay frames spawn enemies and save a screenshot" {
     var g: sim.Game = .{};
     var frame: battle.draw.Frame = .{};
+    var bots = [2]battle.bot.Bot{ .{ .self = 0 }, .{ .self = 1 } };
     g.start();
 
     for (0..1200) |_| {
-        const inputs = [2]sim.Input{ g.botInput(0), g.botInput(1) };
+        const inputs = [2]sim.Input{ bots[0].update(&g), bots[1].update(&g) };
         if ((g.phase == .round_end or g.phase == .match_end) and g.timer == 0) g.activate();
         g.update(inputs);
         frame.render(&g);

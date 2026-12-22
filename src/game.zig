@@ -165,7 +165,11 @@ pub const Game = struct {
     result_palette_flip: bool = false,
     defeated: u32 = 0,
     rng: u32 = 0x3191,
+    /// Player 2 is the computer. The app asks `Bot` for its buttons.
     bot: bool = false,
+    /// Set on the computer player's lookahead copies: nothing arrives from a
+    /// pipe and no hidden block is placed, so looking ahead reveals no surprises.
+    forecast: bool = false,
     menu: u8 = 0,
     pause_menu: PauseOption = .resume_game,
     sounds: [16]Sound = undefined,
@@ -363,7 +367,7 @@ pub const Game = struct {
         }
     }
 
-    pub fn update(g: *Game, raw: [2]Input) void {
+    pub fn update(g: *Game, inputs: [2]Input) void {
         if (g.phase == .paused or g.phase == .help) return;
         g.tick +%= 1;
         if (g.phase == .title) return;
@@ -428,9 +432,6 @@ pub const Game = struct {
         };
         g.tickEffects();
         for (&g.actors) |*a| a.pipe_protected = a.pipe_timer > 0;
-
-        var inputs = raw;
-        if (g.bot) inputs[1] = g.botInput(1);
 
         // Cartridge players and enemy slots are processed from high to low.
         g.movePlayer(1, inputs[1]);
@@ -647,7 +648,7 @@ pub const Game = struct {
     pub fn hitPow(g: *Game) void {
         if (g.pow_uses >= 3) return;
         g.pow_uses += 1;
-        if (g.pow_uses == 3) g.choosePowBlock();
+        if (g.pow_uses == 3 and !g.forecast) g.choosePowBlock();
         g.shake = 16;
         g.pow_timer = 16;
         g.sound(.pow);
@@ -767,6 +768,7 @@ pub const Game = struct {
     }
 
     pub fn spawn(g: *Game) void {
+        if (g.forecast) return;
         if (g.spawn_clock % 256 == 0) {
             const sequence = [_]u8{
                 0, 0, 3, 0, 0, 0,
@@ -875,7 +877,7 @@ pub const Game = struct {
             a.pipe_bottom = true;
             a.pipe_protected = true;
         } else if (x == outlet and a.pipe_timer > 0 and a.pipe_bottom) {
-            if (a.collectible()) {
+            if (a.collectible() or g.forecast) {
                 a.active = false;
                 return true;
             }
@@ -995,6 +997,10 @@ pub const Game = struct {
 
         if (a.state == .dead) {
             if (@divFloor(a.y, 16) - 16 >= 224) {
+                if (g.forecast) {
+                    a.active = false;
+                    return;
+                }
                 const right = g.choosePipe();
                 a.* = .{
                     .active = true,
@@ -1267,33 +1273,6 @@ pub const Game = struct {
         for (&g.particles) |*p| if (p.life == 0) {
             p.* = .{ .x = x, .y = y, .life = 19 };
             return;
-        };
-    }
-
-    pub fn botInput(g: *const Game, i: usize) Input {
-        const p = g.players[i];
-        var tx: i32 = 128 * 16;
-        var ty: i32 = 96 * 16;
-        var best: i32 = 100000;
-        for (g.actors) |a| {
-            if (!a.active or a.state == .dead or a.fire()) continue;
-            const distance: i32 = @intCast(@abs(p.x - a.x) + @abs(p.y - a.y));
-            const bonus: i32 = if (a.kind == 19) 2000 else if (a.state == .flipped) 1200 else 0;
-            const score = distance - bonus;
-            if (score < best) {
-                best = score;
-                tx = a.x;
-                ty = a.y;
-            }
-        }
-
-        if (ty < p.y - 16 * 16 and p.y >= 208 * 16) tx = 128 * 16;
-        const dx = tx - p.x;
-        return .{
-            .left = dx < -5 * 16,
-            .right = dx > 5 * 16,
-            .run = true,
-            .jump = (ty < p.y or g.tick % 150 < 50) and g.tick % 60 < 40,
         };
     }
 };

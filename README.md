@@ -1,7 +1,7 @@
 # Super Mario Bros. 3 — Battle Game
 
 Standalone title-screen Battle Game from Super Mario Bros. 3 (SNES), with local
-two-player play and optional CPU practice. Graphics and audio are embedded in
+two-player play or a match against a CPU opponent. Graphics and audio are embedded in
 the executable; no ROM, emulator, or extraction step is needed.
 
 ![Super Mario Bros. 3 Battle Game screenshot](doc/screenshot.png "Super Mario Bros. 3 Battle Game screenshot")
@@ -80,6 +80,23 @@ Bump platforms from underneath to overturn enemies, then touch them to kick
 them away. Defeated enemies release pipe coins. Collect five coins or outlast
 your opponent to win a round; five round wins win the match.
 
+### The CPU opponent
+
+Choose **1 Player vs CPU** to play Mario against a computer Luigi. It presses
+the same five buttons you do and plays to win: it overturns and kicks enemies,
+races you to coins and mushrooms, bumps the platform under you, stomps you, and
+sends shells your way.
+
+It plans about a second ahead by trying button sequences on copies of the game
+(`src/bot.zig`), with travel times across the arena to judge what lies beyond
+(`src/nav.zig`). It gets no inside information: arrivals from the pipes, the
+buried POW block, and your buttons are hidden from it, and it takes 0.2 to 0.3
+seconds to react to anything unexpected. After stunning you it eases off for
+two seconds.
+
+`Bot.reaction` is the simplest way to change the difficulty: 1 is quicker than
+a person, 3 or 4 is more forgiving. `Tuning` holds its priorities.
+
 
 ### Develop
 
@@ -94,7 +111,9 @@ zig build test
 ```
 
 Tests live in `tests/`; `tests/fixtures/` holds frozen cartridge observations.
-The CPU-versus-CPU smoke test saves a screenshot to `zig-out/test-artifacts/`.
+Debug test builds are optimized, with safety checks on, because the CPU opponent
+simulates far ahead. The CPU-versus-CPU smoke test saves a screenshot to
+`zig-out/test-artifacts/`.
 
 Growth/shrink choreography and some uncommon interactions remain simplified;
 complete cartridge parity is not claimed. See [LICENSE](LICENSE) and

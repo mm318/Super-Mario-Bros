@@ -1,6 +1,7 @@
 //! Battle rules, physics, and frozen cartridge observations.
 const std = @import("std");
-const sim = @import("battle").game;
+const battle = @import("battle");
+const sim = battle.game;
 const Game = sim.Game;
 const Actor = sim.Actor;
 const Player = sim.Player;
@@ -92,10 +93,11 @@ test "jump reaches underside of lower platform and horizontal movement wraps" {
 test "pause freezes simulation and deterministic soak stays bounded" {
     var a: Game = .{};
     var b: Game = .{};
+    var bots = [2]battle.bot.Bot{ .{ .self = 0 }, .{ .self = 1 } };
     a.start();
     b.start();
     for (0..18000) |_| {
-        const inputs = [2]Input{ a.botInput(0), a.botInput(1) };
+        const inputs = [2]Input{ bots[0].update(&a), bots[1].update(&a) };
         a.update(inputs);
         b.update(inputs);
         if (a.phase == .round_end) {

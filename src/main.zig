@@ -3,6 +3,7 @@ const std = @import("std");
 const c = @import("c");
 
 const sim = @import("game.zig");
+const Bot = @import("bot.zig").Bot;
 const draw = @import("draw.zig");
 const mixer = @import("audio.zig");
 
@@ -13,6 +14,7 @@ const App = struct {
     renderer: ?*c.SDL_Renderer = null,
     texture: ?*c.SDL_Texture = null,
     game: sim.Game = .{},
+    cpu: Bot = .{},
     frame: draw.Frame = .{},
     audio: mixer.Audio = .{},
     keys: [512]bool = @splat(false),
@@ -110,7 +112,9 @@ fn sdlAppIterate(state: ?*anyopaque) !c.SDL_AppResult {
     a.acc += @min(0.2, @as(f64, @floatFromInt(now - a.last)) / 1e9);
     a.last = now;
     while (a.acc >= 1.0 / sim.tick_hz) : (a.acc -= 1.0 / sim.tick_hz) {
-        a.game.update(input(a));
+        var inputs = input(a);
+        if (a.game.bot) inputs[1] = a.cpu.update(&a.game);
+        a.game.update(inputs);
     }
 
     a.frame.render(&a.game);
