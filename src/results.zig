@@ -99,6 +99,6 @@ pub fn paint(pixels: *[256 * 224]u32, g: *const sim.Game, initial: bool) void {
         const r = @as(u32, color & 31) * 255 / 31;
         const gr = @as(u32, (color >> 5) & 31) * 255 / 31;
         const b = @as(u32, (color >> 10) & 31) * 255 / 31;
-        pixels[y * 256 + x] = if (x < 8) 0xff000000 else 0xff000000 | r << 16 | gr << 8 | b;
+        pixels[y * 256 + x] = 0xff000000 | r << 16 | gr << 8 | b;
     };
 }

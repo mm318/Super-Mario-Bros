@@ -152,10 +152,10 @@ pub const Frame = struct {
         result.results(g, name_phase);
 
         // Mode 2 offset-per-tile scrolling ($25:F9C2): the outer columns
-        // sample the two halves of BG1's results page. The first column is
-        // covered by the original 28 black 8x8 OAM entries.
+        // sample the two halves of BG1's results page. The original covers
+        // the first column with 28 black 8x8 OAM entries; this port shows it.
         const edge: usize = @as(usize, step) * 8;
-        for (0..height) |y| for (8..width) |x| {
+        for (0..height) |y| for (0..width) |x| {
             const sx: usize = if (x < edge)
                 x + 128 - edge
             else if (x >= 256 - edge)
@@ -164,7 +164,6 @@ pub const Frame = struct {
                 continue;
             f.pixels[y * width + x] = result.pixels[y * width + sx];
         };
-        f.rect(0, 0, 8, 224, 0xff000000);
     }
 
     pub fn render(f: *Frame, g: *const sim.Game) void {

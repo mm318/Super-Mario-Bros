@@ -171,6 +171,14 @@ fn rgb5Fingerprint(f: *const Frame, x0: usize, y0: usize, w: usize, h: usize) u6
     return hash;
 }
 
+/// The cartridge hides the results screen's first 8 columns behind black
+/// sprites; the port shows them, so blank them before comparing.
+fn resultFingerprint(f: *const Frame) u64 {
+    var masked = f.*;
+    for (0..height) |y| @memset(masked.pixels[y * width ..][0..8], 0xff000000);
+    return rgb5Fingerprint(&masked, 0, 0, width, height);
+}
+
 test "all sixteen entering and sixteen exiting panel frames match original video pixels" {
     const reference = @import("fixtures/transition_reference.zig");
     var g: sim.Game = .{ .phase = .round_end, .round = 1, .wins = .{ 1, 0 } };
@@ -178,7 +186,7 @@ test "all sixteen entering and sixteen exiting panel frames match original video
     for (reference.enter, 1..) |expected, step| {
         g.timer = @intCast(17 - step);
         f.render(&g);
-        const actual = rgb5Fingerprint(&f, 0, 0, 256, 224);
+        const actual = resultFingerprint(&f);
         if (expected != actual) std.debug.print("Entry panel {d}\n", .{step});
         try std.testing.expectEqual(expected, actual);
     }
@@ -188,7 +196,7 @@ test "all sixteen entering and sixteen exiting panel frames match original video
     for (reference.exit, 0..) |expected, step| {
         g.result_exit = @intCast(step + 1);
         f.render(&g);
-        const actual = rgb5Fingerprint(&f, 0, 0, 256, 224);
+        const actual = resultFingerprint(&f);
         if (expected != actual) std.debug.print("Exit panel {d}\n", .{step});
         try std.testing.expectEqual(expected, actual);
     }
@@ -206,7 +214,7 @@ test "result panels match 512 video frames for both winners and round and match 
         for (case.enter, 1..) |expected, step| {
             g.timer = @intCast(17 - step);
             f.render(&g);
-            const actual = rgb5Fingerprint(&f, 0, 0, 256, 224);
+            const actual = resultFingerprint(&f);
             if (actual != expected) std.debug.print(
                 "Round {d} winner {d} match {} entry {d}\n",
                 .{ case.round, case.winner, case.match, step },
@@ -221,7 +229,7 @@ test "result panels match 512 video frames for both winners and round and match 
         for (case.exit, 0..) |expected, step| {
             g.result_exit = @intCast(step + 1);
             f.render(&g);
-            const actual = rgb5Fingerprint(&f, 0, 0, 256, 224);
+            const actual = resultFingerprint(&f);
             if (actual != expected) std.debug.print(
                 "Round {d} winner {d} match {} exit {d}, tick {d}, age {d}, flip {}\n",
                 .{ case.round, case.winner, case.match, step, case.tick, case.age, case.flip },
@@ -246,7 +254,7 @@ test "both complete match-results animation cycles agree with 256 original video
 
         for (trace.frames, 0..) |frame, step| {
             f.render(&g);
-            const actual = rgb5Fingerprint(&f, 0, 0, 256, 224);
+            const actual = resultFingerprint(&f);
             if (actual != frame.pixels) std.debug.print(
                 "Match animation winner {d} frame {d}: tick{d} age{d} flip{}; observed tick{d} age{d} flip{}\n",
                 .{
