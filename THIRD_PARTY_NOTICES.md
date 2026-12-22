@@ -16,6 +16,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 SDL is Copyright © 1997–2026 Sam Lantinga and contributors, under the zlib license. The pinned SDL dependency includes its complete source and licenses. Emscripten is a build-time dependency under its upstream MIT / University of Illinois/NCSA licenses.
 
+## coi-serviceworker
+
+The bundled `web_assets/coi-serviceworker.js` is coi-serviceworker v0.1.7, copyright Guido Zuidhof and contributors, under the MIT License reproduced above.
+
 ## Game materials
 
 Super Mario Bros. 3 and Super Mario All-Stars + Super Mario World, including their names, graphics, and audio, are Nintendo works. The bundled extracted graphics and pre-rendered audio were produced from the ROM supplied for this task. The source-code license does not grant rights to these game materials.

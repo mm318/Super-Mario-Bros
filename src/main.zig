@@ -16,9 +16,6 @@ const App = struct {
     pads: [2]?*c.SDL_Gamepad = .{ null, null },
     last: u64 = 0,
     acc: f64 = 0,
-    frames: u32 = 0,
-    smoke: u32 = 0,
-    autoplay: bool = false,
 };
 fn sdlAppInit(state: *?*anyopaque, _: [][*:0]u8) !c.SDL_AppResult {
     try errify(c.SDL_SetAppMetadata("SMB3 Battle Game", "0.1.0", "org.smb3.battle"));
@@ -33,10 +30,6 @@ fn sdlAppInit(state: *?*anyopaque, _: [][*:0]u8) !c.SDL_AppResult {
     a.texture = try errify(c.SDL_CreateTexture(a.renderer, c.SDL_PIXELFORMAT_ARGB8888, c.SDL_TEXTUREACCESS_STREAMING, 256, 224));
     try errify(c.SDL_SetTextureScaleMode(a.texture, c.SDL_SCALEMODE_NEAREST));
     if (c.SDL_InitSubSystem(c.SDL_INIT_AUDIO)) a.audio = mixer.Audio.init();
-    if (c.SDL_getenv("SMB3_SMOKE_FRAMES")) |v| a.smoke = std.fmt.parseInt(u32, std.mem.span(v), 10) catch 0;
-    if (a.smoke > 0) _ = c.SDL_SetRenderVSync(a.renderer, 0);
-    a.autoplay = c.SDL_getenv("SMB3_AUTOPLAY") != null;
-    if (a.autoplay) a.game.start();
     a.last = c.SDL_GetTicksNS();
     var count: c_int = 0;
     if (c.SDL_GetGamepads(&count)) |ids| {
@@ -67,15 +60,8 @@ fn sdlAppIterate(state: ?*anyopaque) !c.SDL_AppResult {
     const now = c.SDL_GetTicksNS();
     a.acc += @min(0.2, @as(f64, @floatFromInt(now - a.last)) / 1e9);
     a.last = now;
-    if (a.smoke > 0) a.acc = 1.0 / sim.tick_hz;
     while (a.acc >= 1.0 / sim.tick_hz) : (a.acc -= 1.0 / sim.tick_hz) {
-        var ins = input(a);
-        if (a.autoplay) {
-            ins = .{ a.game.botInput(0), a.game.botInput(1) };
-            if (a.game.phase == .round_end and a.game.timer == 0) a.game.activate();
-            if (a.game.phase == .match_end and a.game.timer == 0) a.game.activate();
-        }
-        a.game.update(ins);
+        a.game.update(input(a));
     }
     a.frame.render(&a.game);
     a.audio.update(&a.game);
@@ -85,22 +71,7 @@ fn sdlAppIterate(state: ?*anyopaque) !c.SDL_AppResult {
     var dst: c.SDL_FRect = .{ .x = 0, .y = if (a.game.shake > 0) (if (a.game.shake % 2 == 0) @as(f32, 2) else -2) else 0, .w = 256, .h = 224 };
     try errify(c.SDL_RenderTexture(a.renderer, a.texture, null, &dst));
     try errify(c.SDL_RenderPresent(a.renderer));
-    a.frames += 1;
-    if (a.smoke > 0 and a.frames >= a.smoke) {
-        if (c.SDL_getenv("SMB3_SCREENSHOT")) |path| {
-            if (c.SDL_CreateSurfaceFrom(256, 224, c.SDL_PIXELFORMAT_ARGB8888, &a.frame.pixels, 256 * 4)) |surface| {
-                _ = c.SDL_SaveBMP(surface, path);
-                c.SDL_DestroySurface(surface);
-            }
-        }
-        var active: usize = 0;
-        for (a.game.actors) |actor| if (actor.active) {
-            active += 1;
-        };
-        std.log.info("Smoke complete: {d} frames, tick {d}, phase {s}, round {d}, spawned {d}, active {d}, defeated {d}", .{ a.frames, a.game.tick, @tagName(a.game.phase), a.game.round, a.game.spawned, active, a.game.defeated });
-        return c.SDL_APP_SUCCESS;
-    }
-    if (a.smoke == 0) c.SDL_Delay(1);
+    c.SDL_Delay(1);
     return c.SDL_APP_CONTINUE;
 }
 fn navigate(a: *App, dir: i8) void {
@@ -156,7 +127,7 @@ fn sdlAppEvent(state: ?*anyopaque, event: *c.SDL_Event) !c.SDL_AppResult {
         },
         c.SDL_EVENT_WINDOW_FOCUS_LOST => {
             a.keys = @splat(false);
-            if (!a.autoplay and a.game.phase == .playing) a.game.pause();
+            if (a.game.phase == .playing) a.game.pause();
         },
         c.SDL_EVENT_GAMEPAD_ADDED => {
             for (&a.pads) |*p| if (p.* == null) {

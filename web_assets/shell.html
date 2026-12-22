@@ -1,32 +1,242 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Super Mario Bros. 3 · Battle Game</title>
-<style>
-:root{color-scheme:dark;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#101b18;color:#d9e3d5}*{box-sizing:border-box}body{margin:0;min-height:100svh;display:flex;flex-direction:column;align-items:center;padding:20px 16px 12px}header{width:min(100%,768px);display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:14px}h1{font-size:14px;letter-spacing:1px;margin:0;font-weight:600}header span{color:#e6cb76;font-size:11px}main{width:min(100%,768px)}.screen{background:#080d0b;box-shadow:0 0 0 1px #3a5143,0 12px 45px #0008}canvas{display:block;width:100%;height:auto;aspect-ratio:8/7;object-fit:contain;image-rendering:pixelated;outline:none}#status{font-size:12px;color:#a8bd9d;text-align:center;min-height:18px;margin:12px}footer{width:min(100%,768px);margin:14px 0 0;display:flex;justify-content:space-between;gap:16px;font-size:11px;line-height:1.8;color:#9bb29f}footer strong{color:#d8ddbf;font-weight:500}.p1{color:#f39871}.p2{color:#b4da7e}kbd{background:#203229;border:1px solid #405143;border-radius:3px;padding:1px 4px;font:inherit;color:#ddd}button{font:inherit;color:#e6cb76;background:#22362a;border:1px solid #486047;padding:8px 12px;cursor:pointer}.actions{display:flex;gap:8px;justify-content:center;margin-top:14px}.touch{display:none;justify-content:space-between;gap:10px;margin-top:16px;touch-action:none;user-select:none}.touch button{min-width:50px;min-height:48px}.touch div{display:flex;gap:6px}details{margin-top:18px;font-size:11px;color:#9bb29f;line-height:1.8}summary{cursor:pointer}#log{white-space:pre-wrap;font-size:10px;color:#8a9f8b;max-height:90px;overflow:auto}button:focus-visible{outline:2px solid #e6cb76}button:active{background:#456047}@media(pointer:coarse){.touch{display:flex}}@media(max-width:580px){body{padding:12px 8px}header span{display:none}footer{flex-direction:column;gap:6px}.touch{display:flex}h1{font-size:12px}}
-</style></head>
-<body>
-<header><h1>SUPER MARIO BROS. 3 <span class="p1">/</span> BATTLE GAME</h1><span>FIRST TO FIVE</span></header>
-<main>
-<div class="screen"><canvas id="canvas" width="256" height="224" tabindex="0" aria-label="Super Mario Bros. 3 Battle Game. Press Enter to start." oncontextmenu="event.preventDefault()"></canvas></div>
-<div id="status" role="status">Loading battle game…</div>
-<div class="actions"><button id="start">Start / Pause</button><button id="mute" aria-pressed="false">Sound on</button><button id="full">Fullscreen</button></div>
-<div class="touch" aria-label="Player one touch controls"><div><button data-key="KeyF">◀</button><button data-key="KeyH">▶</button></div><div><button data-key="KeyA">Run</button><button data-key="KeyS">Jump</button></div></div>
-</main>
-<footer><div><strong class="p1">MARIO</strong> <kbd>F</kbd> <kbd>H</kbd> move · <kbd>G</kbd> down · <kbd>S</kbd> jump · <kbd>A</kbd> run<br><strong class="p2">LUIGI</strong> <kbd>←</kbd> <kbd>→</kbd> move · <kbd>↓</kbd> down · <kbd>,</kbd> jump · <kbd>M</kbd> run</div><div><kbd>Enter</kbd> start · <kbd>P</kbd> pause · <kbd>F2</kbd> mute<br>Two gamepads supported · 1P + CPU practice</div></footer>
-<main><details><summary>Rules &amp; controls</summary><p>Hit a platform from below to flip enemies, then touch them to kick them away. Collect the coins that emerge from the pipes. Five coins win a round; five rounds win the match. The POW block has three uses. Super Mushrooms restore your size; mystery mushrooms swap players. Koopa Troopas can be stomped. Other enemies must be flipped from below.</p><p>Gamepad: D-pad or left stick to move, A/B to jump, X to run, Start to start or pause. On the pause screen, R restarts the match and Esc returns to the title.</p><pre id="log"></pre></details></main>
-<script>
-const canvas=document.getElementById('canvas'),status=document.getElementById('status'),log=document.getElementById('log');
-var Module={canvas,print:console.log,printErr(text){log.textContent+=text+'\n';console.log(text)},setStatus(text){status.textContent=text||'Bump · flip · kick · collect'},monitorRunDependencies(n){if(n)status.textContent='Loading…'},onRuntimeInitialized(){status.textContent='Press Enter or Start';canvas.focus()}};
-canvas.addEventListener('pointerdown',()=>canvas.focus());
-function key(code,down){canvas.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,key:code==='Enter'?'Enter':code,bubbles:true,cancelable:true,keyCode:({Enter:13,F2:113,KeyF:70,KeyH:72,KeyG:71,KeyS:83,KeyA:65})[code]||0}));}
-function tap(code){canvas.focus();key(code,true);setTimeout(()=>key(code,false),80)}
-document.getElementById('start').onclick=()=>tap('Enter');let muted=false;document.getElementById('mute').onclick=()=>tap('F2');window.addEventListener('keydown',e=>{if(e.code==='F2'&&!e.repeat){muted=!muted;const b=document.getElementById('mute');b.textContent=muted?'Sound off':'Sound on';b.setAttribute('aria-pressed',String(muted))}});
-document.getElementById('full').onclick=()=>{canvas.focus();if(!document.fullscreenElement)canvas.requestFullscreen?.();else document.exitFullscreen?.()};
-for(const b of document.querySelectorAll('[data-key]')){b.onpointerdown=e=>{e.preventDefault();canvas.focus();b.setPointerCapture(e.pointerId);key(b.dataset.key,true)};b.onpointerup=b.onpointercancel=()=>key(b.dataset.key,false)}
-window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)&&document.activeElement===canvas)e.preventDefault()});
-window.addEventListener('error',()=>status.textContent='Could not start. See the log below.');
-</script>
-{{{ SCRIPT }}}
-</body></html>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Super Mario Bros. 3 — Battle Game">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#111111">
+  <meta name="color-scheme" content="dark">
+  <title>Super Mario Bros. 3 — Battle Game</title>
+  <style>
+    body { margin: 1rem; background: #111; color: #ddd; text-align: center; font-family: system-ui, sans-serif; }
+    [hidden] { display: none !important; }
+    #loading { margin-bottom: 1rem; }
+    #status { min-height: 1.5em; overflow-wrap: anywhere; }
+    #progress { width: min(24rem, 100%); }
+    canvas {
+      display: block; max-width: 100%; height: auto; margin: 0 auto; background: #000;
+      /* Borders and padding would offset SDL's pointer coordinates. */
+      border: 0; padding: 0; touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    #display-controls { margin: .75rem 0; }
+    #fullscreen { min-height: 44px; padding: .5rem 1rem; font: inherit; touch-action: manipulation; }
+    #fullscreen-status { margin: 0 .5rem; }
+    #fullscreen-status:empty { display: none; }
+    #output {
+      display: block; box-sizing: border-box; width: 100%; height: 200px; margin: 1rem auto 0;
+      background: #000; color: #fff; font-family: monospace;
+    }
+    body.immersive { margin: 0; overflow: hidden; background: #000; }
+    .immersive #game-frame {
+      position: fixed; inset: 0; box-sizing: border-box; height: 100vh; height: 100dvh;
+      display: flex; align-items: center; justify-content: center; background: #000;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+    .immersive #display-controls, .immersive #caption, .immersive #output { display: none; }
+    .immersive #loading:not([hidden]) { position: fixed; z-index: 1; top: 0; left: 0; right: 0; background: #111; padding: .5rem; }
+  </style>
+</head>
+<body data-isolation="required">
+  <div id="loading">
+    <div id="status" role="status">Downloading...</div>
+    <progress id="progress" aria-label="Loading progress"></progress>
+  </div>
+  <div id="game-frame">
+    <canvas id="canvas" tabindex="0"></canvas>
+  </div>
+  <div id="display-controls">
+    <button id="fullscreen" type="button">Fullscreen</button>
+    <span id="fullscreen-status" role="status"></span>
+  </div>
+  <p id="caption" hidden></p>
+  <textarea id="output" rows="8" readonly aria-label="Game output (stdout and stderr)"></textarea>
+  <template id="game-script">{{{ SCRIPT }}}</template>
+  <script>
+    var Module;
+    (() => {
+      const canvas = document.getElementById('canvas');
+      const frame = document.getElementById('game-frame');
+      const loading = document.getElementById('loading');
+      const status = document.getElementById('status');
+      const progress = document.getElementById('progress');
+      const output = document.getElementById('output');
+      const fullscreenButton = document.getElementById('fullscreen');
+      const fullscreenStatus = document.getElementById('fullscreen-status');
+      const displayMode = window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)');
+      let totalDependencies = 0;
+      let ready = false;
+      let failed = false;
+
+      canvas.setAttribute('aria-label', document.title + ' game');
+
+      function writeOutput(args, error = false) {
+        const text = args.join(' ');
+        if (error) console.error(text);
+        else console.log(text);
+        output.value += text + '\n';
+        output.scrollTop = output.scrollHeight;
+      }
+
+      function setStatus(text) {
+        if (failed) return;
+        text = String(text || '');
+        const match = text.match(/^(.*?)\((\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)\)/);
+        loading.hidden = !text;
+        status.textContent = match ? match[1].trim() : text;
+        progress.hidden = ready || !text;
+        if (match && Number(match[3]) > 0) {
+          progress.max = Number(match[3]);
+          progress.value = Number(match[2]);
+        } else {
+          progress.removeAttribute('value');
+        }
+      }
+
+      function reportFailure(message, error) {
+        failed = true;
+        loading.hidden = false;
+        status.textContent = message;
+        progress.hidden = true;
+        if (error) writeOutput([error.stack || String(error)], true);
+      }
+
+      function fullscreenElement() {
+        return document.fullscreenElement || document.webkitFullscreenElement;
+      }
+
+      function fullscreenSupported() {
+        return frame.requestFullscreen ? document.fullscreenEnabled !== false :
+          !!frame.webkitRequestFullscreen && document.webkitFullscreenEnabled !== false;
+      }
+
+      function fitCanvas() {
+        if (!document.body.classList.contains('immersive')) {
+          canvas.style.width = '';
+          canvas.style.height = '';
+          return;
+        }
+        const style = getComputedStyle(frame);
+        const width = frame.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        const height = frame.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        const aspect = canvas.width / canvas.height;
+        if (!(aspect > 0) || !Number.isFinite(aspect)) return;
+        const fittedWidth = Math.max(0, Math.min(width, height * aspect));
+        // Fit the element itself so pointer coordinates exclude the surrounding bars.
+        canvas.style.width = fittedWidth + 'px';
+        canvas.style.height = fittedWidth / aspect + 'px';
+      }
+
+      function updatePresentation() {
+        const immersive = fullscreenElement() === frame || navigator.standalone === true || displayMode.matches;
+        document.body.classList.toggle('immersive', immersive);
+        fullscreenButton.hidden = immersive || !fullscreenSupported();
+        if (!immersive && !fullscreenSupported()) {
+          const appleTouchDevice = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+          fullscreenStatus.textContent = appleTouchDevice ?
+            'For fullscreen, use Share → Add to Home Screen, enable Open as Web App if shown, then launch the Home Screen icon.' :
+            'Fullscreen is not available in this browser.';
+        } else fullscreenStatus.textContent = '';
+        fitCanvas();
+        canvas.focus({ preventScroll: true });
+      }
+
+      function fullscreenFailed() {
+        fullscreenStatus.textContent = 'Could not enter fullscreen. Try opening the game in its own tab and tap Fullscreen again.';
+      }
+
+      fullscreenButton.addEventListener('click', async () => {
+        fullscreenStatus.textContent = '';
+        canvas.focus({ preventScroll: true });
+        fullscreenButton.disabled = true;
+        try {
+          const request = frame.requestFullscreen || frame.webkitRequestFullscreen;
+          await request.call(frame);
+        } catch {
+          fullscreenFailed();
+        } finally {
+          fullscreenButton.disabled = false;
+        }
+      });
+      document.addEventListener('fullscreenchange', updatePresentation);
+      document.addEventListener('webkitfullscreenchange', updatePresentation);
+      document.addEventListener('fullscreenerror', fullscreenFailed);
+      document.addEventListener('webkitfullscreenerror', fullscreenFailed);
+      window.addEventListener('resize', fitCanvas);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', fitCanvas);
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fitCanvas).observe(frame);
+      new MutationObserver(fitCanvas).observe(canvas, { attributes: true, attributeFilter: ['width', 'height'] });
+      if (displayMode.addEventListener) displayMode.addEventListener('change', updatePresentation);
+      else displayMode.addListener(updatePresentation);
+      updatePresentation();
+
+      canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
+      canvas.addEventListener('contextmenu', event => event.preventDefault());
+      const gameKeys = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' ', 'tab', 'backspace', 'enter', 'escape', 'f1'];
+      canvas.addEventListener('keydown', event => {
+        if (!event.ctrlKey && !event.metaKey && !event.altKey && gameKeys.includes(event.key.toLowerCase())) event.preventDefault();
+      });
+      canvas.addEventListener('webglcontextlost', event => {
+        event.preventDefault();
+        reportFailure('Graphics context lost. Reload the page to continue.');
+      });
+      window.addEventListener('error', event => reportFailure('An error occurred. See the output below for details.', event.error || event.message));
+      window.addEventListener('unhandledrejection', event => reportFailure('An error occurred. See the output below for details.', event.reason));
+
+      Module = {
+        canvas,
+        print: (...args) => writeOutput(args),
+        printErr: (...args) => writeOutput(args, true),
+        setStatus,
+        monitorRunDependencies: left => {
+          totalDependencies = Math.max(totalDependencies, left);
+          setStatus(left ? 'Preparing... (' + (totalDependencies - left) + '/' + totalDependencies + ')' : 'Starting game...');
+        },
+        onRuntimeInitialized: () => {
+          ready = true;
+          setStatus('');
+          canvas.focus({ preventScroll: true });
+          fitCanvas();
+        },
+        onAbort: reason => reportFailure('Unable to start the game. See the output below for details.', reason)
+      };
+
+      function loadScript(url) {
+        return new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = url;
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('Could not load ' + url));
+          document.body.appendChild(script);
+        });
+      }
+
+      async function startGame() {
+        if (document.body.dataset.isolation === 'required') {
+          if (!crossOriginIsolated) {
+            setStatus('Preparing browser...');
+            if (!window.isSecureContext || !('serviceWorker' in navigator)) {
+              throw new Error('This game needs cross-origin isolation. Open it on HTTPS or localhost with service workers enabled.');
+            }
+          }
+          window.coi = { doReload: () => navigator.serviceWorker.ready.then(() => location.reload()) };
+          await loadScript('coi-serviceworker.js');
+          // The service worker reloads the first visit with isolation headers.
+          if (!crossOriginIsolated) return;
+        }
+        const script = document.getElementById('game-script').content.querySelector('script');
+        if (!script || !script.src) throw new Error('The game executable is missing.');
+        if (document.body.dataset.assetLoader) {
+          await loadScript(document.body.dataset.assetLoader);
+          await window[document.body.dataset.assetGlobal].start(Module, script.src);
+        } else {
+          await loadScript(script.src);
+        }
+      }
+      startGame().catch(error => reportFailure('Unable to start the game. See the output below for details.', error));
+    })();
+  </script>
+</body>
+</html>

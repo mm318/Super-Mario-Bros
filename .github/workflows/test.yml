@@ -32,7 +32,7 @@ jobs:
         if: matrix.target == 'wasm32-emscripten'
         run: zig build install-emsdk
       - name: Check build formatting
-        run: zig fmt --check build.zig build.zig.zon deps/sdl_image/build.zig deps/sdl_image/build.zig.zon deps/sdl_mixer/build.zig deps/sdl_mixer/build.zig.zon deps/sdl_ttf/build.zig deps/sdl_ttf/build.zig.zon deps/freetype/build.zig deps/freetype/build.zig.zon
+        run: zig fmt --check build.zig build.zig.zon src tests/*.zig
       - name: Build game
         run: zig build -Dtarget=${{ matrix.target }} -Doptimize=${{ matrix.optimize }}
       - name: Test battle rules
