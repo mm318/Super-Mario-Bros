@@ -846,6 +846,37 @@ pub const Game = struct {
         return (@intFromPtr(a) - @intFromPtr(&g.actors[0])) / @sizeOf(Actor);
     }
 
+    /// Whether an item stands on a block that is still displaced by a bump.
+    fn onBumpedBlock(g: *const Game, a: Actor) bool {
+        // Coins are half as wide as mushrooms and probe a single point.
+        const feet = if (a.kind == 19) [2]i32{ 4, 4 } else [2]i32{ 4, 12 };
+        for (g.bumps) |b| {
+            if (b.timer == 0 or b.y != @divFloor(a.y, 16)) continue;
+            for (feet) |foot| {
+                if (@mod(@divFloor(a.x, 16) + foot - b.x, 256) < 16) return true;
+            }
+        }
+        return false;
+    }
+
+    /// A struck block tosses the item standing on it, and a POW tosses every
+    /// item on the ground ($26:E47C..E586). A block also slows a coin down or
+    /// turns a mushroom around. That part differs from the original on purpose:
+    /// there a coin always leaves to the right, and a mushroom's direction
+    /// depends on which foot was over the block.
+    fn tossItem(g: *const Game, a: *Actor) void {
+        if (!a.ground or a.inPipe()) return;
+        const struck = g.onBumpedBlock(a.*);
+        if (!struck and g.pow_timer == 0) return;
+
+        a.vy = -32;
+        if (!struck) return;
+        if (a.kind == 19) {
+            a.speed = 6;
+            a.vx = std.math.sign(a.vx) * a.speed;
+        } else a.vx = -a.vx;
+    }
+
     fn actorFloor(a: *Actor) void {
         a.ground = false;
         if (a.vy < 0) return;
@@ -1113,6 +1144,7 @@ pub const Game = struct {
                 }
                 if (!a.ground and a.state == .walking and a.kind < 7) a.anim = 0;
                 if (a.kind == 19) a.anim +%= 1;
+                if (a.collectible()) g.tossItem(a);
             }
             if (was_turning) turnTick(a);
         }

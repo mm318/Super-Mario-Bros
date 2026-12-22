@@ -231,6 +231,130 @@ test "a floor bump then contact defeats a spiny and emits a pipe coin" {
     try std.testing.expectEqual(@as(u8, 0), g.players[0].coins);
 }
 
+test "a coin hops when the block under it is struck" {
+    const Case = struct { x: i32, y: i32, pipe: u8, hops: bool };
+    const cases = [_]Case{
+        .{ .x = 60, .y = 160, .pipe = 0, .hops = true }, // Leftmost center on the block.
+        .{ .x = 75, .y = 160, .pipe = 0, .hops = true }, // Rightmost.
+        .{ .x = 82, .y = 160, .pipe = 0, .hops = false }, // On the next block.
+        .{ .x = 68, .y = 96, .pipe = 0, .hops = false }, // On the platform above.
+        .{ .x = 68, .y = 160, .pipe = 40, .hops = false }, // Still inside a pipe.
+    };
+    for (cases) |case| {
+        var g: Game = .{ .phase = .playing };
+        for (&g.players) |*p| p.x = 200 * 16;
+        const coin = g.addActor(19, false).?;
+        coin.x = case.x * 16;
+        coin.y = case.y * 16;
+        coin.vx = 0;
+        coin.pipe_timer = case.pipe;
+
+        g.bump(72 * 16, 160);
+        var top = coin.y;
+        for (0..40) |_| {
+            g.update(.{ .{}, .{} });
+            top = @min(top, coin.y);
+        }
+        try std.testing.expectEqual(@as(i32, if (case.hops) 17 * 16 else 0), case.y * 16 - top);
+
+        // It lands where it stood, once, and stays collectible.
+        try std.testing.expect(coin.active and coin.ground);
+        try std.testing.expectEqual(case.y * 16, coin.y);
+    }
+}
+
+/// An item on the lower left platform, with both players out of its way.
+fn placeItem(g: *Game, kind: u8, x: i32, left: bool) *Actor {
+    for (&g.players) |*p| p.x = 200 * 16;
+    const item = g.addActor(kind, left).?;
+    item.x = x * 16;
+    item.y = 160 * 16;
+    item.pipe_timer = 0;
+    return item;
+}
+
+/// Runs until an item has hopped and landed, and returns the hop's height in pixels.
+fn hop(g: *Game, item: *const Actor) i32 {
+    var top = item.y;
+    for (0..40) |_| {
+        g.update(.{ .{}, .{} });
+        top = @min(top, item.y);
+    }
+    return 160 - @divFloor(top, 16);
+}
+
+test "a struck block slows a coin without turning it" {
+    for ([_]bool{ false, true }) |left| {
+        var g: Game = .{ .phase = .playing };
+        const coin = placeItem(&g, 19, 68, left);
+        const dir: i32 = if (left) -1 else 1;
+        try std.testing.expectEqual(dir * 10, coin.vx);
+
+        g.bump(72 * 16, 160);
+        try std.testing.expectEqual(@as(i32, 17), hop(&g, coin));
+        try std.testing.expect(coin.ground);
+        try std.testing.expectEqual(dir * 6, coin.vx);
+        try std.testing.expectEqual(left, coin.facing_left);
+
+        // A second hit tosses it again but slows it no further.
+        g.bump(coin.x + 4 * 16, 160);
+        try std.testing.expectEqual(@as(i32, 17), hop(&g, coin));
+        try std.testing.expectEqual(dir * 6, coin.vx);
+    }
+}
+
+test "a coin rolling onto a block still raised hops too" {
+    var g: Game = .{ .phase = .playing };
+    const coin = placeItem(&g, 19, 78, true); // Two pixels right of the block.
+    g.bump(72 * 16, 160);
+    g.update(.{ .{}, .{} });
+    try std.testing.expectEqual(@as(i32, -10), coin.vx);
+    try std.testing.expectEqual(@as(i32, 17), hop(&g, coin));
+    try std.testing.expectEqual(@as(i32, -6), coin.vx);
+}
+
+test "a struck block turns a mushroom around at the same speed" {
+    for ([_]u8{ 16, 17 }) |kind| for ([_]bool{ false, true }) |left| {
+        // Either foot over the block is enough.
+        for ([_]i32{ 54, 64, 74 }) |x| {
+            var g: Game = .{ .phase = .playing };
+            const mushroom = placeItem(&g, kind, x, left);
+            const vx = mushroom.vx;
+            g.bump(72 * 16, 160);
+            try std.testing.expectEqual(@as(i32, 17), hop(&g, mushroom));
+            try std.testing.expectEqual(-vx, mushroom.vx);
+            try std.testing.expectEqual(!left, mushroom.facing_left);
+        }
+
+        var g: Game = .{ .phase = .playing };
+        const mushroom = placeItem(&g, kind, 40, left);
+        const vx = mushroom.vx;
+        g.bump(8 * 16, 160);
+        try std.testing.expectEqual(@as(i32, 0), hop(&g, mushroom));
+        try std.testing.expectEqual(vx, mushroom.vx);
+    };
+}
+
+test "a POW tosses coins and mushrooms on the ground without steering them" {
+    for ([_]u8{ 16, 17, 19 }) |kind| {
+        var g: Game = .{ .phase = .playing };
+        const item = placeItem(&g, kind, 40, false);
+        const vx = item.vx;
+        g.update(.{ .{}, .{} });
+        g.hitPow();
+        try std.testing.expectEqual(@as(i32, 17), hop(&g, item));
+        try std.testing.expect(item.active and item.ground);
+        try std.testing.expectEqual(vx, item.vx);
+
+        // Items still inside a pipe are out of reach.
+        var h: Game = .{ .phase = .playing };
+        const hidden = placeItem(&h, kind, 40, false);
+        hidden.pipe_timer = 60;
+        h.hitPow();
+        try std.testing.expectEqual(@as(i32, 0), hop(&h, hidden));
+    }
+}
+
 test "crab requires two bumps and mystery mushroom swaps unequal sizes" {
     var g: Game = .{};
     g.start();
